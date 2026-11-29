@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { defineConfig, presetIcons, presetWebFonts, presetWind4 } from 'unocss'
 
 // Emphasis levels follow DESIGN.md: soft fill by default, outline for edges, solid for the main action.
@@ -6,7 +9,14 @@ export default defineConfig({
   content: { filesystem: ['pages/**/*.tsx', 'src/**/*.tsx'] },
   presets: [
     presetWind4({ dark: 'media' }),
-    presetIcons(),
+    // Lucide dropped brand icons in v1, so the GitHub mark is vendored in `src/icons`.
+    presetIcons({
+      collections: {
+        custom: {
+          github: () => readFile(join(import.meta.dirname, 'src/icons/github.svg'), 'utf8')
+        }
+      }
+    }),
     presetWebFonts({
       provider: 'google',
       inlineImports: false,

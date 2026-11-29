@@ -2,8 +2,6 @@ import { Link } from '@void/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { GitHubIcon } from '../src/components/github-icon.tsx'
-
 const REPO_URL = 'https://github.com/liangmiQwQ/forkstack'
 const INSTALL_COMMAND = 'gh extension install liangmiQwQ/gh-forkstack'
 
@@ -82,7 +80,7 @@ function Header() {
           Docs
         </Link>
         <a href={REPO_URL} className='btn-ghost' aria-label='forkstack on GitHub'>
-          <GitHubIcon />
+          <span className='i-custom-github' />
         </a>
         <GetStartedLink className='btn-soft ml-2 whitespace-nowrap' />
       </div>
@@ -128,7 +126,7 @@ function Hero() {
 function GitHubButton({ className }: { className: string }) {
   return (
     <a href={REPO_URL} className={className}>
-      <GitHubIcon />
+      <span className='i-custom-github' />
       View on GitHub
     </a>
   )

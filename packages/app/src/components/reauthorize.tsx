@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { auth } from 'void/client'
 
-import { GitHubIcon } from './github-icon.tsx'
-
 // Signing in again while signed in asks GitHub for the scopes forkstack wants now, and Better Auth saves the new grant.
 export function ReauthorizeButton({ callbackURL }: { callbackURL: string }) {
   const [pending, setPending] = useState(false)
@@ -19,7 +17,7 @@ export function ReauthorizeButton({ callbackURL }: { callbackURL: string }) {
       disabled={pending}
       onClick={reauthorize}
     >
-      <GitHubIcon />
+      <span className='i-custom-github' />
       {pending ? 'Redirecting to GitHub…' : 'Reauthorize with GitHub'}
     </button>
   )
