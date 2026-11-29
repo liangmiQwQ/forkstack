@@ -2,6 +2,7 @@ import type { PullRequest } from '@forkstack/core/discovery'
 import { Form, Link, useForm } from '@void/react'
 import { Suspense, use, useState } from 'react'
 
+import { GitHubIcon } from '../../../src/components/github-icon.tsx'
 import {
   PendingIcon,
   PrStateIcon,
@@ -209,7 +210,7 @@ function EmptyState() {
         below it, and they show up here.
       </p>
       <a href='https://github.com/pulls' target='_blank' rel='noreferrer' className='btn-soft mt-2'>
-        <span className='i-simple-icons-github' />
+        <GitHubIcon />
         Your pull requests on GitHub
       </a>
     </section>
