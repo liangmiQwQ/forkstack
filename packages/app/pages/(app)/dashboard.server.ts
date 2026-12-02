@@ -12,11 +12,13 @@ import { HISTORY_COOKIE } from '../../src/history-cookie.ts'
 import { findOwnStack } from '../../src/own-stack.ts'
 import { deletionDate } from '../../src/stack-archive.ts'
 import { cacheSavedPrs, readCachedSavedPrs } from '../../src/stack-cache.ts'
-import { unlinkPrs, unlinkStack } from '../../src/stack-link.ts'
+import { linkStack, unlinkPrs, unlinkStack } from '../../src/stack-link.ts'
 import { listStacks } from '../../src/stack.ts'
 import type { StoredStack } from '../../src/stack.ts'
 
 export type Props = InferProps<typeof loader>
+
+const PR_IDS = v.pipe(v.array(v.string()), v.minLength(2))
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login' })
@@ -61,6 +63,19 @@ export const actions = {
     const user = requireAuth(c)
     const stack = await findOwnStack(user.id, body.stackId)
     await unlinkStack(stack)
+  }),
+
+  updateStack: defineHandler.withValidator({
+    body: v.object({ stackId: v.string(), prIds: PR_IDS })
+  })(async (c, { body }) => {
+    const user = requireAuth(c)
+    // A stack unlinked in another tab stays unlinked, instead of being linked again under a new ID.
+    await findOwnStack(user.id, body.stackId)
+    const token = await getGithubToken(c, user.id)
+    const id = await linkStack(user.id, token, body.prIds, new URL(c.req.url).origin)
+    if (!id) {
+      throw new HTTPException(409, { message: 'This stack changed on GitHub. Reload and retry.' })
+    }
   }),
 
   removePr: defineHandler.withValidator({
