@@ -80,19 +80,6 @@ export async function searchLinkCandidates(
   return findLinkCandidates(token, await keepAdminStacks(token, stacks), saved)
 }
 
-/** The saved stacks whose PRs changed on GitHub. */
-export async function findStackUpdates(
-  token: string,
-  saved: StoredStack[]
-): Promise<StackUpdate[]> {
-  if (saved.every(stack => stack.archivedAt)) {
-    return []
-  }
-
-  const candidates = await searchLinkCandidates(token, saved)
-  return candidates.map(candidate => candidate.update).filter(update => update !== null)
-}
-
 // The stacks a user can link: new ones, and saved ones whose PRs changed on GitHub, such as a new PR on top.
 // Saved stacks that already match GitHub are left out, since linking them changes nothing.
 export async function findLinkCandidates(
@@ -176,9 +163,17 @@ async function updateStack(
       existing.prs.map(pr => pr.id)
     )
   )
-  const members = nextMembers(saved, stack)
+  await saveMembers(userId, existing, nextMembers(saved, stack))
+  return existing.id
+}
+
+export async function saveMembers(
+  userId: string,
+  existing: StoredStack,
+  members: PullRequest[]
+): Promise<void> {
   if (sameIds(existing.prs, members)) {
-    return existing.id
+    return
   }
 
   const nextIds = new Set(members.map(pr => pr.id))
@@ -189,7 +184,6 @@ async function updateStack(
   await unmarkPrs(removed)
   await markPrs(members, existing.id)
   await addCachedSavedPrs(userId, members)
-  return existing.id
 }
 
 function sameIds(a: { id: string }[], b: { id: string }[]) {

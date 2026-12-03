@@ -13,6 +13,7 @@ import { findOwnStack } from '../../src/own-stack.ts'
 import { deletionDate } from '../../src/stack-archive.ts'
 import { cacheSavedPrs, readCachedSavedPrs } from '../../src/stack-cache.ts'
 import { linkStack, unlinkPrs, unlinkStack } from '../../src/stack-link.ts'
+import { rebaseAndUpdateStack } from '../../src/stack-update.ts'
 import { listStacks } from '../../src/stack.ts'
 import type { StoredStack } from '../../src/stack.ts'
 
@@ -76,6 +77,22 @@ export const actions = {
     if (!id) {
       throw new HTTPException(409, { message: 'This stack changed on GitHub. Reload and retry.' })
     }
+  }),
+
+  rebaseAndUpdateStack: defineHandler.withValidator({
+    body: v.object({ stackId: v.string(), prIds: PR_IDS })
+  })(async (c, { body }) => {
+    const user = requireAuth(c)
+    const token = await getGithubToken(c, user.id)
+    const updated = await withGithubSignIn(
+      rebaseAndUpdateStack(user.id, token, body, new URL(c.req.url).origin)
+    )
+    if (!updated) {
+      throw new HTTPException(409, { message: 'This stack changed on GitHub. Reload and retry.' })
+    }
+
+    // The rebase runs in the background, and this page follows it and shows its result.
+    return c.redirect(`/stacks/${body.stackId}/restack`)
   }),
 
   removePr: defineHandler.withValidator({

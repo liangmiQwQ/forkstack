@@ -3,7 +3,7 @@ import { requireAuth } from 'void/auth'
 
 import { getGithubToken } from '../../src/account.ts'
 import { withGithubSignIn } from '../../src/github-sign-in.ts'
-import { findStackUpdates } from '../../src/stack-link.ts'
+import { findStackUpdates } from '../../src/stack-update.ts'
 import { listStacks } from '../../src/stack.ts'
 
 // The dashboard asks for these after it shows, since searching the user's open PRs is slow.

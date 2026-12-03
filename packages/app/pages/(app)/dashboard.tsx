@@ -20,7 +20,7 @@ import {
   SyncStatus
 } from '../../src/components/stack.tsx'
 import { rememberHistoryOpen } from '../../src/history-cookie.ts'
-import type { StackUpdate } from '../../src/stack-link.ts'
+import type { DashboardUpdate } from '../../src/stack-update.ts'
 import type { Props } from './dashboard.server.ts'
 
 type SavedStack = Props['saved'][number]
@@ -103,8 +103,8 @@ export default function DashboardPage({ saved, historyOpen, cachedPrs, prs }: Pr
 
 // Not a deferred prop: the page only becomes interactive once every deferred prop has arrived, and this check is slow.
 // The check runs again when an action changes the saved stacks. If it fails, the page works without Update buttons.
-function useStackUpdates(saved: SavedStack[]): StackUpdate[] | null {
-  const [checked, setChecked] = useState<{ saved: SavedStack[]; updates: StackUpdate[] }>()
+function useStackUpdates(saved: SavedStack[]): DashboardUpdate[] | null {
+  const [checked, setChecked] = useState<{ saved: SavedStack[]; updates: DashboardUpdate[] }>()
 
   useEffect(() => {
     let current = true
@@ -128,7 +128,7 @@ interface StackSources {
   /** PRs fresh from GitHub, or `undefined` while the cache fills the page. */
   freshPrs?: PullRequest[]
   /** The stacks to update, or `null` while they are checked. */
-  updates: StackUpdate[] | null
+  updates: DashboardUpdate[] | null
 }
 
 function FreshStackList({
@@ -233,7 +233,13 @@ function StackCard({ stack, cachedPrs, freshPrs, updates }: StackSources & { sta
 }
 
 // Shows nothing for a stack that matches GitHub. A stack that split in two on GitHub has an update for each part.
-function UpdateButtons({ stackId, updates }: { stackId: string; updates: StackUpdate[] | null }) {
+function UpdateButtons({
+  stackId,
+  updates
+}: {
+  stackId: string
+  updates: DashboardUpdate[] | null
+}) {
   if (!updates) {
     return <Skeleton className='h-8 w-24' />
   }
@@ -243,9 +249,27 @@ function UpdateButtons({ stackId, updates }: { stackId: string; updates: StackUp
     .map(update => <UpdateButton key={update.prIds.join(',')} update={update} />)
 }
 
-function UpdateButton({ update }: { update: StackUpdate }) {
+const UPDATE_KINDS = {
+  update: {
+    action: '/dashboard?updateStack',
+    icon: 'i-lucide-refresh-cw',
+    title: 'Update this stack?',
+    confirmLabel: 'Update stack',
+    pendingLabel: 'Updating'
+  },
+  rebase: {
+    action: '/dashboard?rebaseAndUpdateStack',
+    icon: 'i-lucide-git-pull-request-arrow',
+    title: 'Rebase and update this stack?',
+    confirmLabel: 'Rebase & Update',
+    pendingLabel: 'Starting rebase'
+  }
+} as const
+
+export function UpdateButton({ update }: { update: DashboardUpdate }) {
+  const { action, icon, title, confirmLabel, pendingLabel } = UPDATE_KINDS[update.kind]
   const form = useForm(
-    '/dashboard?updateStack',
+    action,
     { stackId: update.stackId, prIds: update.prIds },
     { throwOnError: false }
   )
@@ -254,17 +278,30 @@ function UpdateButton({ update }: { update: StackUpdate }) {
     <ConfirmButton
       form={form}
       kind='update'
-      icon='i-lucide-refresh-cw'
+      icon={icon}
       label='Update'
-      title='Update this stack?'
-      confirmLabel='Update stack'
-      pendingLabel='Updating'
+      title={title}
+      confirmLabel={confirmLabel}
+      pendingLabel={pendingLabel}
       // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- the preview goes below the text, and the React Compiler memoizes it.
       preview={<StackChanges layers={update.layers} />}
     >
-      {describeChanges(update.layers)}. The stack keeps its link and comments. A pull request that
-      leaves the stack loses its forkstack comment, but stays on GitHub.
+      <UpdateText update={update} />
     </ConfirmButton>
+  )
+}
+
+function UpdateText({ update }: { update: DashboardUpdate }) {
+  const changes = update.layers.some(layer => layer.change !== 'kept')
+
+  return (
+    <>
+      {update.kind === 'rebase' &&
+        'A pull request lower in this stack has new commits. forkstack rebases the ones above onto them and force-pushes their branches. '}
+      {(update.kind === 'update' || changes) &&
+        `${describeChanges(update.layers)}. A pull request that leaves the stack loses its forkstack comment, but stays on GitHub. `}
+      The stack keeps its link and comments.
+    </>
   )
 }
 
