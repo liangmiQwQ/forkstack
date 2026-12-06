@@ -87,9 +87,75 @@ it('leaves out a merge of the parent, and rebases the layer though nothing below
   expect(rebaseTargets(plans, 'main')).toEqual({ onMain: true, layersOnly: true })
 })
 
+it('leaves out merges of the base branch, and checks the layer against the newest one', () => {
+  const bottom: LayerState = {
+    prId: '1',
+    ref: 'branch-1',
+    headOid: '1b',
+    pastHeads: [],
+    commits: new Map([
+      ['1a', ['main']],
+      ['merge-1', ['1a', 'old-main']],
+      ['merge-2', ['merge-1', 'new-main']],
+      ['1b', ['merge-2']]
+    ])
+  }
+
+  const plans = planLayers([bottom], 0)
+  if ('ambiguous' in plans) {
+    throw new Error('Expected the base branch merges to be planned')
+  }
+  expect(plans[0]).toMatchObject({
+    baseOid: 'main',
+    commits: [
+      { oid: '1a', parent: 'main' },
+      { oid: '1b', parent: 'merge-2' }
+    ],
+    flatten: { merge: 'merge-2', tip: 'main', main: 'new-main' }
+  })
+  expect(rebaseTargets(plans, 'new-main')).toEqual({ onMain: true, layersOnly: true })
+})
+
 it.each([
-  { name: 'something other than the parent', parents: ['2a', 'other'] },
-  { name: 'several branches at once', parents: ['2a', '1a', 'other'] }
+  { name: 'on its own', merges: [['2a', 'new-main']], tip: '1a' },
+  {
+    name: 'and its parent',
+    merges: [
+      ['2a', 'new-main'],
+      ['merge-0', '1b']
+    ],
+    tip: '1b'
+  }
+])(
+  'leaves out the merges of an upper layer that merged the base branch $name',
+  ({ merges, tip }) => {
+    const child: LayerState = {
+      prId: '2',
+      ref: 'branch-2',
+      headOid: '2b',
+      pastHeads: [],
+      commits: new Map([
+        ['2a', ['1a']],
+        ...merges.map((parents, i) => [`merge-${i}`, parents] as const),
+        ['2b', [`merge-${merges.length - 1}`]]
+      ])
+    }
+
+    const plans = planLayers([layer('1', ['main', '1a', '1b']), child], 0)
+    if ('ambiguous' in plans) {
+      throw new Error('Expected the base branch merge to be planned')
+    }
+    expect(plans[1]).toMatchObject({
+      baseOid: '1a',
+      commits: [{ oid: '2a' }, { oid: '2b' }],
+      flatten: { merge: `merge-${merges.length - 1}`, tip, main: 'new-main' }
+    })
+  }
+)
+
+it.each([
+  { name: 'a branch other than the parent or the base branch', parents: ['2a', 'other'] },
+  { name: 'several branches at once', parents: ['2a', '1a', 'new-main'] }
 ])('names the merge that stops planning when a layer merged $name', ({ parents }) => {
   const child: LayerState = {
     prId: '2',
@@ -98,6 +164,7 @@ it.each([
     pastHeads: [],
     commits: new Map([
       ['2a', ['1a']],
+      ['other', ['main']],
       ['merge', parents]
     ])
   }

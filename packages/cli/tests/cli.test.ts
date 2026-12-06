@@ -232,6 +232,67 @@ it.skipIf(windows).each([
   }
 )
 
+it.skipIf(windows)(
+  'flattens branches that merged the trunk, and pushes them linear onto the latest trunk',
+  { timeout: 30_000 },
+  () => {
+    const { git, commit, rebase, pushed } = createForkClone()
+    commitTrunk(git)
+    git('checkout', '--quiet', '-b', 'parent')
+    commit('parent-1', 'a')
+    git('checkout', '--quiet', '-b', 'child')
+    commit('child-1', 'a')
+    git('checkout', '--quiet', 'main')
+    commit('trunk-1', 'a')
+    git('checkout', '--quiet', 'parent')
+    git('merge', '--quiet', '--no-edit', 'main')
+    git('checkout', '--quiet', 'main')
+    commit('trunk-2', 'a')
+    git('checkout', '--quiet', 'child')
+    git('merge', '--quiet', '--no-edit', 'main')
+    commit('child-2', 'a')
+    git('push', '--quiet', 'origin', 'main', 'parent', 'child')
+
+    expect(rebase().status).toBe(0)
+    expect(pushed('rev-parse', 'parent~1')).toBe(pushed('rev-parse', 'main'))
+    expect(pushed('rev-parse', 'child~2')).toBe(pushed('rev-parse', 'parent'))
+    expect(pushed('rev-list', '--merges', 'main..child')).toBe('')
+    expect(pushed('ls-tree', '--name-only', 'child')).toBe(
+      'child-1\nchild-2\nparent-1\ntrunk-1\ntrunk-2'
+    )
+  }
+)
+
+it.skipIf(windows).each([
+  { name: 'the lowest branch', branch: 'parent', message: 'conflicts' },
+  { name: 'a branch above', branch: 'child', message: 'conflict resolution' }
+])(
+  'leaves the stack alone when $name resolved a conflict in a trunk merge',
+  { timeout: 30_000 },
+  ({ branch, message }) => {
+    const { git, commit, rebase, pushed } = createForkClone()
+    commitTrunk(git)
+    git('checkout', '--quiet', '-b', 'parent')
+    commit('shared', 'parent')
+    git('checkout', '--quiet', '-b', 'child')
+    commit('child', 'a')
+    git('checkout', '--quiet', 'main')
+    commit('shared', 'trunk')
+    git('checkout', '--quiet', branch)
+    git('merge', '--quiet', '--strategy-option', 'ours', 'main')
+    const head = git('rev-parse', branch)
+    git('push', '--quiet', 'origin', 'main', 'parent', 'child')
+
+    const { status, stderr } = rebase()
+    expect(status).toBe(1)
+    expect(stderr).toContain(message)
+    expect(stderr).toContain(head.slice(0, 7))
+    expect(git('branch', '--show-current')).toBe(branch)
+    expect(git('rev-parse', branch)).toBe(head)
+    expect(pushed('rev-parse', branch)).toBe(head)
+  }
+)
+
 it.skipIf(windows).each([false, true])(
   'refuses to overwrite a concurrent push after a rebase conflict (fetch: %s)',
   { timeout: 30_000 },

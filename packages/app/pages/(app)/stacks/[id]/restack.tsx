@@ -312,7 +312,7 @@ function StatusNotice({
           {status.merge ? (
             <>
               , or merged <code className='font-mono'>{status.merge.slice(0, 7)}</code> from
-              something other than that pull request
+              something other than that pull request or the base branch
             </>
           ) : null}
           . Rebase it locally, push, then restack again.

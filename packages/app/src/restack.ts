@@ -120,7 +120,7 @@ async function restackAs(
     return { state: 'done', updated: 0 }
   }
 
-  // A layer that merged its parent is replayed twice, once to check it and once onto its new parent.
+  // A layer that merged its parent or the base branch is replayed twice, once to check it and once onto its new parent.
   const commits = plans.reduce((sum, plan) => sum + plan.commits.length * (plan.flatten ? 2 : 1), 0)
   if (commits > MAX_COMMITS) {
     return { state: 'too-large', commits }
@@ -196,17 +196,21 @@ async function replayLayers(
   return { updates, stopped: null }
 }
 
-// Dropping the parent merge must not drop edits recorded only in it, such as a conflict resolution.
-// So the layer is first replayed onto the parent commit it merged, which has to give back the same tree, and only then onto its new parent.
+// Dropping the merges must not drop edits recorded only in them, such as a conflict resolution.
+// So the layer is first replayed onto the commits it merged, which has to give back the same tree, and only then onto its new parent.
 async function flattenLayer(
   git: Git,
   scratch: string,
   onto: string,
   plan: LayerPlan,
-  { merge, tip }: NonNullable<LayerPlan['flatten']>,
+  { merge, tip, main }: NonNullable<LayerPlan['flatten']>,
   signer: Signer | null
 ) {
-  const checked = await replayLayer(git, scratch, tip, plan, signer)
+  const merged = main ? await mergeTips(git, scratch, tip, main) : tip
+  if (!merged) {
+    return { diverged: merge }
+  }
+  const checked = await replayLayer(git, scratch, merged, plan, signer)
   if (!('head' in checked)) {
     return checked
   }
@@ -218,5 +222,26 @@ async function flattenLayer(
   if (flat.tree !== original.tree) {
     return { diverged: merge }
   }
-  return onto === tip ? checked : replayLayer(git, scratch, onto, plan, signer)
+  return onto === merged ? checked : replayLayer(git, scratch, onto, plan, signer)
+}
+
+// Returns a commit with both the parent side and the base branch commit the layer merged, or `null` when the two conflict.
+// A new commit is only made when neither one has the other. The layer is then always replayed again onto its target, so that commit is never pushed.
+async function mergeTips(
+  git: Git,
+  scratch: string,
+  tip: string,
+  main: string
+): Promise<string | null> {
+  const status = await git.compare(tip, main)
+  if (status === 'identical' || status === 'behind') {
+    return tip
+  }
+  if (status === 'ahead') {
+    return main
+  }
+
+  await git.moveBranch(scratch, tip)
+  const tree = await git.merge(scratch, main)
+  return tree && git.createCommit(tree, tip, 'forkstack scratch')
 }

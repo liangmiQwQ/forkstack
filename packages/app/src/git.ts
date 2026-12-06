@@ -92,6 +92,16 @@ export function createGit(token: string, repo: string) {
       await api('DELETE /repos/{owner}/{repo}/git/refs/{ref}', { ...target, ref: `heads/${ref}` })
     },
 
+    // `ahead` when `head` has every commit of `base`, `behind` when `base` has every commit of `head`.
+    async compare(base: string, head: string) {
+      const { data } = await api('GET /repos/{owner}/{repo}/compare/{basehead}', {
+        ...target,
+        basehead: `${base}...${head}`,
+        per_page: 1
+      })
+      return data.status
+    },
+
     // Returns the merged tree, or `null` when the merge conflicts.
     async merge(branch: string, oid: string): Promise<string | null> {
       try {

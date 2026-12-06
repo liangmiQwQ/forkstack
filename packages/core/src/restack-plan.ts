@@ -20,8 +20,11 @@ export interface LayerPlan {
   commits: { oid: string; parent: string }[]
   /** Whether those commits sit on the parent's, rather than on the base branch. */
   onParent: boolean
-  /** Set when the layer ran `git merge` of its parent. The merge is left out of `commits`, and `tip` is the parent commit it brought in. */
-  flatten?: { merge: string; tip: string }
+  /**
+   * Set when the layer ran `git merge` of its parent or of the base branch. The merges are left out of `commits`.
+   * `tip` is the newest parent commit merged, or `baseOid` when only the base branch was merged. `main` is the newest base branch commit merged.
+   */
+  flatten?: { merge: string; tip: string; main?: string }
 }
 
 // Nothing about a stack is stored between restacks, since users force-push, squash and restack by hand outside forkstack.
@@ -55,7 +58,7 @@ export function planLayers(
 export function rebaseTargets(plans: LayerPlan[], mainOid: string) {
   const baseMoved = plans.length > 0 && plans[0].baseOid !== mainOid
   const layerMoved = plans.some((plan, i) => i > 0 && plan.baseOid !== plans[i - 1].headOid)
-  // A layer that merged its parent is rewritten even when nothing below it moved.
+  // A layer that merged its parent or the base branch is rewritten even when nothing below it moved.
   const merges = plans.some(plan => plan.flatten)
   return {
     onMain: baseMoved || layerMoved || merges,
@@ -98,7 +101,10 @@ function planLayer(
 ): LayerPlan | { merge?: string } {
   const parentCommits = parent ? everyCommit(parent) : new Set<string>()
   const commits: LayerPlan['commits'] = []
-  let flatten: LayerPlan['flatten']
+  // The newest merges brought in the most, so the replay is checked against what they merged.
+  let merge: string | undefined
+  let tip: string | undefined
+  let main: string | undefined
 
   let oid = layer.headOid
   while (!parentCommits.has(oid)) {
@@ -116,13 +122,21 @@ function planLayer(
       oid = parents[0]
       continue
     }
-    // `git merge <parent>` puts the parent's commit second. Such a merge only brings in what the layer is rebased onto anyway, so it is dropped.
+    // `git merge <parent>` and `git merge main` put the merged commit second. Such a merge only brings in what the layer is rebased onto anyway, so it is dropped.
     // Any other merge holds changes a rebase can't replay.
-    if (parents.length !== 2 || !parentCommits.has(parents[1])) {
+    if (parents.length !== 2) {
       return { merge: oid }
     }
-    // The newest merge brought in the most of the parent, so the replay is checked against that one.
-    flatten ??= { merge: oid, tip: parents[1] }
+    const merged = parents[1]
+    if (parentCommits.has(merged)) {
+      tip ??= merged
+    } else if (layer.commits.has(merged)) {
+      return { merge: oid }
+    } else {
+      // Both GitHub and the CLI list only the commits the base branch doesn't have, so a merged commit missing from the list is on the base branch.
+      main ??= merged
+    }
+    merge ??= oid
     oid = parents[0]
   }
 
@@ -133,6 +147,6 @@ function planLayer(
     baseOid: oid,
     commits,
     onParent: parentCommits.has(oid),
-    ...(flatten && { flatten })
+    ...(merge && { flatten: { merge, tip: tip ?? oid, ...(main && { main }) } })
   }
 }
