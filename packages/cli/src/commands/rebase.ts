@@ -98,7 +98,7 @@ export async function restack(remotes: Remotes, trunk: Trunk): Promise<string[]>
     )
   }
 
-  // 2. Flatten the layers that merged their parent, before any branch moves
+  // 2. Flatten the layers that merged their parent or the trunk, before any branch moves
   const pending = await planPending(plans, branch)
 
   // 3. Replay the layers. The state is saved first, so a conflict can be continued or undone.
@@ -113,18 +113,14 @@ export async function restack(remotes: Remotes, trunk: Trunk): Promise<string[]>
   return stack.slice(0, merged).map(layer => layer.name)
 }
 
-// A flattened layer is rebased from the parent commit it merged, starting at its flat head.
+// A flattened layer is rebased from the commits it merged, starting at its flat head.
 async function planPending(plans: LayerPlan[], branch: string): Promise<RebaseState['pending']> {
   try {
     const pending: RebaseState['pending'] = []
     for (const plan of plans) {
       pending.push(
         plan.flatten
-          ? {
-              ref: plan.ref,
-              baseOid: plan.flatten.tip,
-              flatHead: await flattenLayer(plan, plan.flatten)
-            }
+          ? { ref: plan.ref, ...(await flattenLayer(plan, plan.flatten)) }
           : { ref: plan.ref, baseOid: plan.baseOid }
       )
     }
