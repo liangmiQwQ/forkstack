@@ -11,10 +11,10 @@ But what about contributors working from forks? That is how forkstack was born: 
 
 ## Getting started
 
-Create your account at [forkstack.dev/login](https://forkstack.dev/login), then read the docs:
+Sign in at [forkstack.dev](https://forkstack.dev/login) and read [Getting started](https://forkstack.dev/docs) for how stacks from forks work. Then pick the guide for your role:
 
-- Contributors: [Contributing with forkstack](https://forkstack.dev/docs/contributing)
-- Reviewers and maintainers: [Getting started](https://forkstack.dev/docs)
+- **[Contributing](https://forkstack.dev/docs/contributing)**: build a stack in your fork and open it upstream.
+- **[For maintainers](https://forkstack.dev/docs/maintainers)**: review, merge and rebase a stack of PRs from a fork.
 
 If you work with a coding agent, install the [forkstack skill](./skills/forkstack/SKILL.md) so it knows when to split work into a stack and which commands to run:
 
