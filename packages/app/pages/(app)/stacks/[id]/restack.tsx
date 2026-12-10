@@ -418,10 +418,13 @@ function StatusNotice({
   }
 }
 
+// The icon box is one line tall, so the icon stays centered on the first line of longer notices.
 function Notice({ icon, children }: { icon: string; children: ReactNode }) {
   return (
-    <p className='card flex items-start gap-3 px-4 py-3 text-sm'>
-      <span className={`${icon} mt-0.5 shrink-0 text-neutral-500`} />
+    <p className='card flex items-start gap-3 bg-neutral-500/5 px-4 py-3 text-sm'>
+      <span className='flex h-[1lh] shrink-0 items-center'>
+        <span className={`${icon} size-4 text-neutral-500`} />
+      </span>
       <span>{children}</span>
     </p>
   )
