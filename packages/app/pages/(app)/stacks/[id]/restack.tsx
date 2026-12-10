@@ -65,9 +65,15 @@ function RebaseView({
     <div className='flex flex-col gap-6'>
       <RebaseHeader stackId={stackId} />
 
-      {options?.problem && <Notice icon='i-lucide-circle-alert'>{options.problem}</Notice>}
+      {options?.problem && (
+        <Notice tone='warning' icon='i-lucide-circle-alert'>
+          {options.problem}
+        </Notice>
+      )}
       {options && !options.problem && !options.onMain && (
-        <Notice icon='i-lucide-circle-check'>This stack is up to date.</Notice>
+        <Notice tone='success' icon='i-lucide-circle-check'>
+          This stack is up to date.
+        </Notice>
       )}
       {status && (running || (options?.onMain && !options.problem)) && (
         <StatusNotice
@@ -87,7 +93,9 @@ function RebaseView({
           {prs ? (
             <PrList baseRef={prs[0]?.baseRef ?? ''}>
               {prs.toReversed().map(pr => (
-                <PrRow key={pr.id} pr={pr} />
+                <PrRow key={pr.id} pr={pr} faded={leftAsIs(prs, status, pr)}>
+                  {status?.state === 'conflict' && status.prId === pr.id && <ConflictMark />}
+                </PrRow>
               ))}
             </PrList>
           ) : (
@@ -116,6 +124,24 @@ function RebaseView({
         />
       </div>
     </div>
+  )
+}
+
+// A conflict leaves the PRs above it as they were, so they are faded.
+function leftAsIs(prs: PullRequest[], status: RestackStatus | null, pr: PullRequest) {
+  if (status?.state !== 'conflict') {
+    return false
+  }
+  const conflictAt = prs.findIndex(other => other.id === status.prId)
+  return conflictAt !== -1 && prs.indexOf(pr) > conflictAt
+}
+
+function ConflictMark() {
+  return (
+    <span className='mr-2 flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400'>
+      <span className='i-lucide-git-merge-conflict' />
+      Conflict
+    </span>
   )
 }
 
@@ -278,15 +304,17 @@ function StatusNotice({
         )
       }
       return (
-        <Notice icon='i-lucide-server'>
-          forkstack handles this rebase on the server. You can close this tab and come back here for
-          the result.
+        <Notice
+          icon='i-lucide-loader-circle motion-safe:animate-spin'
+          title='Rebasing on the server'
+        >
+          You can close this tab and come back here for the result.
         </Notice>
       )
     }
     case 'done': {
       return (
-        <Notice icon='i-lucide-circle-check'>
+        <Notice tone='success' icon='i-lucide-circle-check'>
           {status.updated === 0
             ? 'The last rebase did not need to push any branches.'
             : `Rebased and force-pushed ${status.updated} ${status.updated === 1 ? 'branch' : 'branches'}.`}
@@ -295,7 +323,7 @@ function StatusNotice({
     }
     case 'conflict': {
       return (
-        <Notice icon='i-lucide-git-merge-conflict'>
+        <Notice tone='warning' icon='i-lucide-git-merge-conflict'>
           Commit <code className='font-mono'>{status.commit.slice(0, 7)}</code> in #
           {number(status.prId)} conflicts with the commits below it. The pull requests below #
           {number(status.prId)} were rebased; it and the ones above were left as they were. Rebase
@@ -305,7 +333,7 @@ function StatusNotice({
     }
     case 'ambiguous': {
       return (
-        <Notice icon='i-lucide-circle-help'>
+        <Notice tone='warning' icon='i-lucide-circle-help'>
           forkstack can&apos;t tell which commits in #{number(status.prId)} belong to the pull
           request below it, such as when its branch was built on commits never pushed to that pull
           request
@@ -321,7 +349,7 @@ function StatusNotice({
     }
     case 'diverged': {
       return (
-        <Notice icon='i-lucide-git-merge'>
+        <Notice tone='warning' icon='i-lucide-git-merge'>
           Merge <code className='font-mono'>{status.merge.slice(0, 7)}</code> in #
           {number(status.prId)} holds edits of its own, which flattening #{number(status.prId)}{' '}
           would drop. It and the pull requests above were left as they were. Rebase it locally,
@@ -331,7 +359,7 @@ function StatusNotice({
     }
     case 'unsupported': {
       return (
-        <Notice icon='i-lucide-circle-alert'>
+        <Notice tone='warning' icon='i-lucide-circle-alert'>
           This stack is broken, since a pull request was closed or merged out of order, or one has
           more than 250 commits. Rebase it locally, then create the stack again.
         </Notice>
@@ -339,7 +367,7 @@ function StatusNotice({
     }
     case 'too-large': {
       return (
-        <Notice icon='i-lucide-circle-alert'>
+        <Notice tone='warning' icon='i-lucide-circle-alert'>
           This stack has {status.commits} commits to replay, more than forkstack rebases at once.
           Rebase it locally instead.
         </Notice>
@@ -347,7 +375,7 @@ function StatusNotice({
     }
     case 'signed-out': {
       return (
-        <Notice icon='i-lucide-plug'>
+        <Notice tone='warning' icon='i-lucide-plug'>
           forkstack pushes rebased branches as the author, and GitHub no longer accepts the
           author&apos;s sign-in, so no branch was changed.{' '}
           {isAuthor ? (
@@ -363,7 +391,7 @@ function StatusNotice({
     }
     case 'no-access': {
       return (
-        <Notice icon='i-lucide-lock'>
+        <Notice tone='warning' icon='i-lucide-lock'>
           The author can no longer push to <span className='font-mono'>{status.repo}</span>, so
           forkstack left its branches as they were.
         </Notice>
@@ -371,7 +399,7 @@ function StatusNotice({
     }
     case 'needs-signature': {
       return (
-        <Notice icon='i-lucide-key-round'>
+        <Notice tone='warning' icon='i-lucide-key-round'>
           This stack has verified commits, or its base branch requires signed commits, so forkstack
           didn&apos;t rewrite them unsigned. No branch was changed.{' '}
           {isAuthor ? (
@@ -389,7 +417,7 @@ function StatusNotice({
     }
     case 'unverified': {
       return (
-        <Notice icon='i-lucide-shield-alert'>
+        <Notice tone='warning' icon='i-lucide-shield-alert'>
           GitHub didn&apos;t verify the signed commits (
           <code className='font-mono'>{status.reason}</code>), so no branch was changed.{' '}
           {isAuthor ? (
@@ -409,7 +437,7 @@ function StatusNotice({
     // `failed`, the only state left.
     default: {
       return (
-        <Notice icon='i-lucide-circle-x'>
+        <Notice tone='danger' icon='i-lucide-circle-x'>
           The rebase stopped on an unexpected error. No branch was changed unless GitHub shows a new
           push. Try again in a moment.
         </Notice>
@@ -418,14 +446,38 @@ function StatusNotice({
   }
 }
 
-// The icon box is one line tall, so the icon stays centered on the first line of longer notices.
-function Notice({ icon, children }: { icon: string; children: ReactNode }) {
+// Color stays on the icon, like the check and PR icons in the list: green done, amber needs you, red broke.
+const TONES = {
+  neutral: 'bg-neutral-500/10',
+  success: 'bg-green-500/10 text-green-600 dark:text-green-500',
+  warning: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  danger: 'bg-red-500/10 text-red-600 dark:text-red-400'
+}
+
+// The icon tile is as tall as the first line of text plus its padding, so the two line up in notices of any length.
+function Notice({
+  icon,
+  tone = 'neutral',
+  title,
+  children
+}: {
+  icon: string
+  tone?: keyof typeof TONES
+  /** A short headline above `children`, which then read as its details. */
+  title?: string
+  children: ReactNode
+}) {
   return (
-    <p className='card flex items-start gap-3 bg-neutral-500/5 px-4 py-3 text-sm'>
-      <span className='flex h-[1lh] shrink-0 items-center'>
-        <span className={`${icon} size-4 text-neutral-500`} />
+    <div className='flex items-start gap-3 rounded-xl border border-neutral-500/15 bg-neutral-500/5 p-3 text-sm'>
+      <span
+        className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${TONES[tone]}`}
+      >
+        <span className={`${icon} size-4`} />
       </span>
-      <span>{children}</span>
-    </p>
+      <div className='flex min-w-0 flex-col gap-0.5 py-1.5'>
+        {title && <p className='font-medium'>{title}</p>}
+        <p className={title ? 'text-neutral-500' : ''}>{children}</p>
+      </div>
+    </div>
   )
 }
