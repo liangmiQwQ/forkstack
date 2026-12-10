@@ -468,7 +468,7 @@ function Notice({
   children: ReactNode
 }) {
   return (
-    <div className='flex items-start gap-3 rounded-xl border border-neutral-500/15 bg-neutral-500/5 p-3 text-sm'>
+    <div className='flex items-start gap-3 rounded-xl border border-neutral-500/15 p-3 text-sm'>
       <span
         className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${TONES[tone]}`}
       >
