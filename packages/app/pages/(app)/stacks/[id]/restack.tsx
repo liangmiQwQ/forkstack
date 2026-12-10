@@ -294,7 +294,7 @@ function StatusNotice({
   prs?: PullRequest[]
   isAuthor: boolean
 }) {
-  const number = (prId: string) => prs?.find(pr => pr.id === prId)?.number
+  const findPr = (prId: string) => prs?.find(pr => pr.id === prId)
 
   switch (status.state) {
     case 'running': {
@@ -322,25 +322,25 @@ function StatusNotice({
       )
     }
     case 'conflict': {
+      const pr = findPr(status.prId)
       return (
         <Notice tone='warning' icon='i-lucide-git-merge-conflict'>
-          Commit <code className='font-mono'>{status.commit.slice(0, 7)}</code> in #
-          {number(status.prId)} conflicts with the commits below it. The pull requests below #
-          {number(status.prId)} were rebased; it and the ones above were left as they were. Rebase
-          it locally, push, then restack again.
+          Commit <CommitLink pr={pr} oid={status.commit} /> in <PrLink pr={pr} /> conflicts with the
+          commits below it. The pull requests below #{pr?.number} were rebased; it and the ones
+          above were left as they were. Rebase it locally, push, then restack again.
         </Notice>
       )
     }
     case 'ambiguous': {
+      const pr = findPr(status.prId)
       return (
         <Notice tone='warning' icon='i-lucide-circle-help'>
-          forkstack can&apos;t tell which commits in #{number(status.prId)} belong to the pull
-          request below it, such as when its branch was built on commits never pushed to that pull
-          request
+          forkstack can&apos;t tell which commits in <PrLink pr={pr} /> belong to the pull request
+          below it, such as when its branch was built on commits never pushed to that pull request
           {status.merge ? (
             <>
-              , or merged <code className='font-mono'>{status.merge.slice(0, 7)}</code> from
-              something other than that pull request or the base branch
+              , or merged <CommitLink pr={pr} oid={status.merge} /> from something other than that
+              pull request or the base branch
             </>
           ) : null}
           . Rebase it locally, push, then restack again.
@@ -348,12 +348,12 @@ function StatusNotice({
       )
     }
     case 'diverged': {
+      const pr = findPr(status.prId)
       return (
         <Notice tone='warning' icon='i-lucide-git-merge'>
-          Merge <code className='font-mono'>{status.merge.slice(0, 7)}</code> in #
-          {number(status.prId)} holds edits of its own, which flattening #{number(status.prId)}{' '}
-          would drop. It and the pull requests above were left as they were. Rebase it locally,
-          push, then restack again.
+          Merge <CommitLink pr={pr} oid={status.merge} /> in <PrLink pr={pr} /> holds edits of its
+          own, which flattening #{pr?.number} would drop. It and the pull requests above were left
+          as they were. Rebase it locally, push, then restack again.
         </Notice>
       )
     }
@@ -392,8 +392,11 @@ function StatusNotice({
     case 'no-access': {
       return (
         <Notice tone='warning' icon='i-lucide-lock'>
-          The author can no longer push to <span className='font-mono'>{status.repo}</span>, so
-          forkstack left its branches as they were.
+          The author can no longer push to{' '}
+          <GitHubLink href={`https://github.com/${status.repo}`}>
+            <span className='font-mono'>{status.repo}</span>
+          </GitHubLink>
+          , so forkstack left its branches as they were.
         </Notice>
       )
     }
@@ -444,6 +447,33 @@ function StatusNotice({
       )
     }
   }
+}
+
+// Only a PR's first mention in a notice is a link, so a sentence doesn't fill with underlines.
+function PrLink({ pr }: { pr?: PullRequest }) {
+  return <GitHubLink href={pr?.url}>#{pr?.number}</GitHubLink>
+}
+
+// The commits come from the PR's branch, which the rebase reads in the repository the branch lives in.
+function CommitLink({ pr, oid }: { pr?: PullRequest; oid: string }) {
+  const href = pr?.headRepo && oid ? `https://github.com/${pr.headRepo}/commit/${oid}` : undefined
+  return (
+    <GitHubLink href={href}>
+      <code className='font-mono'>{oid.slice(0, 7)}</code>
+    </GitHubLink>
+  )
+}
+
+// Opens GitHub in a new tab like the PR rows, and stays plain text until there is somewhere to go.
+function GitHubLink({ href, children }: { href?: string; children: ReactNode }) {
+  if (!href) {
+    return children
+  }
+  return (
+    <a href={href} target='_blank' rel='noreferrer' className='underline'>
+      {children}
+    </a>
+  )
 }
 
 // Color stays on the icon, like the check and PR icons in the list: green done, amber needs you, red broke.
