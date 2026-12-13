@@ -4,6 +4,7 @@ import { diffMembers, nextMembers } from '@forkstack/core/members'
 import type { LayerChange } from '@forkstack/core/members'
 import { env } from 'void/env'
 
+import { keepBranchesForRecovery } from './extras-settings.ts'
 import { requireForkAdmin } from './fork-admin.ts'
 import { withGithubSignIn } from './github-sign-in.ts'
 import { fetchPrs, searchOpenPrs } from './github.ts'
@@ -170,6 +171,11 @@ export async function saveMembers(
 
   const nextIds = new Set(members.map(pr => pr.id))
   const removed = existing.prs.filter(pr => !nextIds.has(pr.id))
+  // Removing a layer removes the dependency evidence Extras uses before deleting its branch.
+  await keepBranchesForRecovery(
+    userId,
+    removed.map(pr => pr.id)
+  )
   // The row is updated, not deleted, so a failed marker write still leaves the original URL working.
   // Comments on PRs that stay are edited in place, so they keep their spot in each PR's timeline.
   await replaceStackPrs(existing, members)
@@ -190,6 +196,10 @@ function sharesPr(existing: StoredStack, stack: PullRequest[]) {
 
 // An archived stack's comments no longer link to forkstack, so they stay on the PRs as a record of the stack.
 export async function unlinkStack(stack: StoredStack): Promise<void> {
+  await keepBranchesForRecovery(
+    stack.userId,
+    stack.prs.map(pr => pr.id)
+  )
   await deleteStack(stack.id)
   await clearStackStatus(stack.id)
   if (!stack.archivedAt) {
@@ -206,6 +216,10 @@ export async function unlinkPrs(stack: StoredStack, prIds: string[]): Promise<vo
     return
   }
 
+  await keepBranchesForRecovery(
+    stack.userId,
+    gone.map(pr => pr.id)
+  )
   await removePrs(gone.map(pr => pr.id))
   await clearStackStatus(stack.id)
   await unmarkPrs(gone)
