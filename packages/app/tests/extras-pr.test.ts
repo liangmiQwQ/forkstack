@@ -1,7 +1,7 @@
 import { RequestError } from '@octokit/request-error'
 import { beforeEach, expect, it, vi } from 'vite-plus/test'
 
-import { deleteBranchAtOid, fetchExtrasPr } from '../src/extras-github.ts'
+import { deleteBranchAtOid, fastForwardBranch, fetchExtrasPr } from '../src/extras-github.ts'
 import {
   addExtrasFork,
   getExtrasPr,
@@ -66,6 +66,9 @@ vi.mock('../src/github.ts', async original => ({
 vi.mock(import('../src/extras-github.ts'), async original => ({
   ...(await original()),
   fetchExtrasPr: vi.fn<typeof fetchExtrasPr>(),
+  compareDefaultBranch: () =>
+    Promise.resolve({ fastForward: true, forkOid: 'fork', upstreamOid: 'upstream' }),
+  fastForwardBranch: vi.fn<typeof fastForwardBranch>(),
   deleteBranchAtOid: vi.fn<typeof deleteBranchAtOid>()
 }))
 
@@ -79,7 +82,7 @@ const repo = {
   id: 'repo',
   nameWithOwner: 'me/repo',
   viewerPermission: 'WRITE',
-  defaultBranchRef: { name: 'main' },
+  defaultBranchRef: { name: 'main', target: { oid: 'fork' } },
   pullRequests: { totalCount: 0 },
   headRef
 }
@@ -90,6 +93,10 @@ function snapshot() {
     mergedAt: new Date().toISOString(),
     headRefName: 'feature',
     headRepository: repo,
+    baseRepository: {
+      nameWithOwner: 'upstream/repo',
+      defaultBranchRef: { name: 'trunk', target: { oid: 'upstream' } }
+    },
     timelineItems: {
       pageInfo: { hasPreviousPage: false, hasNextPage: false },
       nodes: [
@@ -151,7 +158,7 @@ it.each([
   ['another open head PR', { headRef: { ...headRef, associatedPullRequests: { totalCount: 1 } } }],
   ['another open base PR', { pullRequests: { totalCount: 1 } }],
   ['a different fork', { nameWithOwner: 'other/repo' }],
-  ['the default branch', { defaultBranchRef: { name: 'feature' } }]
+  ['the default branch', { defaultBranchRef: { name: 'feature', target: { oid: 'fork' } } }]
 ] as const)('keeps the branch after %s', async (_name, override) => {
   vi.mocked(fetchExtrasPr).mockResolvedValueOnce({
     ...snapshot(),
@@ -213,5 +220,51 @@ it('waits for a successful restack and keeps the branch if a child moved immedia
 
   fetchPrs.mockResolvedValue([{ ...child, headOid: 'replayed' }])
   await processExtrasPr('user', 'PR_1')
+  expect(deleteBranchAtOid).toHaveBeenCalledOnce()
+})
+
+async function enableSync() {
+  const [fork] = await listExtrasForks('user')
+  await setExtrasFeature(fork, 'syncDefaultBranch', true)
+  const [both] = await listExtrasForks('user')
+  await recordMergedPr(both, { prId: 'PR_2', headRef: 'feature', mergedAt: new Date() })
+  return both
+}
+
+it('syncs the fork default branch independently of cleanup', async () => {
+  const both = await enableSync()
+  await setExtrasFeature(both, 'deleteMergedBranch', false)
+  await processExtrasPr('user', 'PR_2')
+  expect(fastForwardBranch).toHaveBeenCalledExactlyOnceWith(
+    'token',
+    'repo',
+    'main',
+    'fork',
+    'upstream'
+  )
+  expect(deleteBranchAtOid).not.toHaveBeenCalled()
+})
+
+it('rechecks sync before updating the ref', async () => {
+  const both = await enableSync()
+  vi.mocked(fetchExtrasPr).mockImplementationOnce(async () => {
+    await setExtrasFeature(both, 'syncDefaultBranch', false)
+    return snapshot()
+  })
+  await processExtrasPr('user', 'PR_2')
+  expect(fastForwardBranch).not.toHaveBeenCalled()
+  expect(deleteBranchAtOid).toHaveBeenCalledOnce()
+})
+
+it('does not retry a rejected update or block branch cleanup', async () => {
+  await enableSync()
+  vi.mocked(fastForwardBranch).mockRejectedValueOnce(
+    new RequestError('ref changed', 422, {
+      request: { method: 'POST', url: 'https://api.github.com/graphql', headers: {} }
+    })
+  )
+  await processExtrasPr('user', 'PR_2')
+  await processExtrasPr('user', 'PR_2')
+  expect(fastForwardBranch).toHaveBeenCalledOnce()
   expect(deleteBranchAtOid).toHaveBeenCalledOnce()
 })
