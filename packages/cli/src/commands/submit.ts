@@ -11,7 +11,8 @@ import { currentBranch, git } from '../git.ts'
 import { createPr, findOpenPr } from '../github.ts'
 import { findLocalStack } from '../local-stack.ts'
 import type { LocalBranch } from '../local-stack.ts'
-import { readDescriptions } from '../pr-descriptions.ts'
+import { editDescriptions, readDescriptions } from '../pr-descriptions.ts'
+import type { PrDescription } from '../pr-descriptions.ts'
 import { findRemotes, REMOTE_ARGS } from '../remotes.ts'
 import type { Remotes } from '../remotes.ts'
 import { findTrunk } from '../trunk.ts'
@@ -26,6 +27,10 @@ export const submit = define({
   args: {
     ...REMOTE_ARGS,
     'dry-run': { type: 'boolean', description: 'Preview the push, pull requests and stack link' },
+    edit: {
+      type: 'boolean',
+      description: 'Write all new PR titles and descriptions in one editor'
+    },
     'body-file': {
       type: 'string',
       description: 'Read new PR titles and descriptions from Markdown (use - for stdin)'
@@ -38,6 +43,9 @@ export const submit = define({
     }
   },
   run: async ctx => {
+    if (ctx.values.edit && ctx.values['body-file'] !== undefined) {
+      throw new Error('Choose either `--edit` or `--body-file`.')
+    }
     const remotes = await findRemotes(ctx.values)
     const plan = await planSubmission(remotes, ctx.values)
     if (ctx.values['dry-run']) {
@@ -68,41 +76,20 @@ export const submit = define({
   }
 })
 
-async function planSubmission(
-  remotes: Remotes,
-  options: { exclude?: string[]; draft?: boolean; 'body-file'?: string }
-) {
+interface SubmitOptions {
+  exclude?: string[]
+  draft?: boolean
+  edit?: boolean
+  'body-file'?: string
+  'dry-run'?: boolean
+}
+
+async function planSubmission(remotes: Remotes, options: SubmitOptions) {
   const trunk = await findTrunk(remotes, { fetch: true })
   const stack = await findLocalStack(trunk.oid, await currentBranch(), remotes.forkRemote, options)
   const stacks = await listStacks()
   const below = stack.length > 1 ? [] : await findRecordedStackBelow(stack[0], stacks)
-  const file = options['body-file']
-  const descriptions =
-    file === undefined
-      ? null
-      : await readDescriptions(
-          file,
-          stack.map(branch => branch.name)
-        )
-  const layers = await Promise.all(
-    stack.map(async (branch, index) => {
-      const name = branch.name
-      const existing = await findOpenPr(remotes, name)
-      if (existing) {
-        return { name, existing }
-      }
-
-      const parent = index > 0 ? stack[index - 1] : below.at(-1)
-      const description = descriptions
-        ? descriptions.get(name)
-        : await defaultDescription(branch, parent)
-      if (!description) {
-        throw new Error(`Missing \`<!-- forkstack: ${name} -->\` for the new PR.`)
-      }
-      const content = { ...description, draft: options.draft ?? false }
-      return { name, existing, content }
-    })
-  )
+  const layers = await planPullRequests(remotes, stack, below.at(-1), options)
 
   // Keep a slot for each new PR so adding a layer always counts as an update.
   const ids = [...below.map(pr => pr.id), ...layers.map(layer => layer.existing?.id)]
@@ -112,10 +99,47 @@ async function planSubmission(
   return { base: trunk.branch, below, layers, linked, unchanged }
 }
 
-async function defaultDescription(branch: LocalBranch, parent?: Pick<LocalBranch, 'commits'>) {
-  const own = branch.commits.filter(oid => !parent?.commits.includes(oid))
-  const message = await git('show', '--no-patch', '--format=%B', own.at(-1)!)
-  return { title: message.split('\n', 1)[0] || branch.name, body: '' }
+async function planPullRequests(
+  remotes: Remotes,
+  stack: LocalBranch[],
+  below: PullRequest | undefined,
+  options: SubmitOptions
+) {
+  const proposals = await Promise.all(
+    stack.map(async (branch, index) => {
+      const name = branch.name
+      const existing = await findOpenPr(remotes, name)
+      if (existing) {
+        return { name, existing }
+      }
+      const parent = index > 0 ? stack[index - 1] : below
+      const own = branch.commits.findLast(oid => !parent?.commits.includes(oid))
+      const message = own ? await git('show', '--no-patch', '--format=%B', own) : ''
+      return { name, existing, title: message.split('\n', 1)[0] || name }
+    })
+  )
+
+  const file = options['body-file']
+  const pending = proposals.filter(pr => !pr.existing)
+  let descriptions: Map<string, PrDescription> | undefined
+  if (file !== undefined) {
+    const names = stack.map(branch => branch.name)
+    descriptions = await readDescriptions(file, names)
+  } else if (options.edit && !options['dry-run'] && pending.length > 0) {
+    descriptions = await editDescriptions(remotes.upstream, pending)
+  }
+
+  return proposals.map(pr => {
+    if (pr.existing) {
+      return pr
+    }
+    const description = descriptions ? descriptions.get(pr.name) : { title: pr.title, body: '' }
+    if (!description) {
+      throw new Error(`Missing \`<!-- forkstack: ${pr.name} -->\` for the new PR.`)
+    }
+    const content = { ...description, draft: options.draft ?? false }
+    return { name: pr.name, existing: pr.existing, content }
+  })
 }
 
 function preview(remotes: Remotes, plan: Awaited<ReturnType<typeof planSubmission>>) {

@@ -9,7 +9,7 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { createStack, listStacks } from '../src/api.ts'
 import { submit } from '../src/commands/submit.ts'
 import { git } from '../src/git.ts'
-import { createPr, findOpenPr } from '../src/github.ts'
+import { createPr, findOpenPr, getPrTemplate } from '../src/github.ts'
 
 vi.mock('../src/api.ts')
 vi.mock('../src/github.ts')
@@ -149,3 +149,47 @@ it.skipIf(windows)('checks all descriptions before pushing any branch', async ()
   expect(await git('ls-remote', 'mine')).toBe('')
   expect(createPr).not.toHaveBeenCalled()
 })
+
+it.skipIf(windows)('edits every new PR together with the upstream template', async () => {
+  const { run, file } = await setup()
+  vi.mocked(getPrTemplate).mockResolvedValue('## Summary')
+  const editor = `${file}.mjs`
+  await writeFile(
+    editor,
+    `
+    import { readFile, writeFile } from 'node:fs/promises'
+    const file = process.argv[2]
+    const draft = await readFile(file, 'utf8')
+    if (!draft.includes('feat: first') || !draft.includes('feat: second')) process.exit(1)
+    await writeFile(file, draft.replace('feat: first', 'New title').replaceAll('## Summary', '## Summary\\n\\nNew body'))
+  `
+  )
+  vi.stubEnv('GIT_EDITOR', `"${process.execPath}" "${editor}"`)
+
+  await run('--edit')
+  expect(getPrTemplate).toHaveBeenCalledWith('org/repo')
+  expect(createPr).toHaveBeenCalledWith(expect.anything(), 'main', 'first', {
+    title: 'New title',
+    body: '## Summary\n\nNew body',
+    draft: false
+  })
+  expect(createPr).toHaveBeenCalledWith(expect.anything(), 'main', 'second', {
+    title: 'feat: second',
+    body: '## Summary\n\nNew body',
+    draft: false
+  })
+})
+
+it.skipIf(windows)(
+  'skips the editor in previews and stops before pushing if editing fails',
+  async () => {
+    const { run } = await setup()
+    vi.stubEnv('GIT_EDITOR', 'false')
+    vi.mocked(getPrTemplate).mockResolvedValue('')
+    await run('--dry-run', '--edit')
+    expect(getPrTemplate).not.toHaveBeenCalled()
+    await expect(run('--edit')).rejects.toThrow('editor')
+    expect(await git('ls-remote', 'mine')).toBe('')
+    expect(createPr).not.toHaveBeenCalled()
+  }
+)

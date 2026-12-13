@@ -1,19 +1,57 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { text } from 'node:stream/consumers'
 
-interface Description {
+import { execInteractive } from './exec.ts'
+import { git } from './git.ts'
+import { getPrTemplate } from './github.ts'
+
+export interface PrDescription {
   title: string
   body: string
 }
 
-// Match by branch so reordering sections never sends a description to the wrong PR.
 export async function readDescriptions(file: string, branches: string[]) {
   const markdown = file === '-' ? await text(process.stdin) : await readFile(file, 'utf8')
+  return parseDescriptions(markdown, branches)
+}
+
+export async function editDescriptions(upstream: string, prs: { name: string; title: string }[]) {
+  const editor = await git('var', 'GIT_EDITOR').catch(() => '')
+  if (!editor) {
+    throw new Error('Set GIT_EDITOR or use `--body-file` to write PR descriptions.')
+  }
+  const template = await getPrTemplate(upstream)
+  const markdown = prs
+    .map(pr => `<!-- forkstack: ${pr.name} -->\n${pr.title}\n\n${template}`)
+    .join('\n\n')
+
+  const dir = await mkdtemp(join(tmpdir(), 'forkstack-'))
+  const file = join(dir, 'prs.md')
+  try {
+    await writeFile(file, markdown)
+    // A one-off Git alias runs the editor in Git's shell (also on Windows) and returns its exit status.
+    const args = ['-c', `alias.forkstack-edit=!${editor}`, 'forkstack-edit', file]
+    if (!(await execInteractive('git', args))) {
+      throw new Error('The editor exited with an error. Nothing was pushed.')
+    }
+    return await readDescriptions(
+      file,
+      prs.map(pr => pr.name)
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+// Match by branch so reordering sections never sends a description to the wrong PR.
+function parseDescriptions(markdown: string, branches: string[]) {
   const sections = markdown
     .replace(/^\uFEFF/, '')
     .replaceAll('\r\n', '\n')
     .split(/^(?=<!--[ \t]*forkstack:)/m)
-  const descriptions = new Map<string, Description>()
+  const descriptions = new Map<string, PrDescription>()
   for (const section of sections) {
     if (!section.trim()) {
       continue
