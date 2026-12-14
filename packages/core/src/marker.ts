@@ -19,13 +19,13 @@ export function renderComment(stackId: string, stack: PullRequest[], index: numb
     ...(notice?.line ? [notice.line] : []),
     `This PR is in a stack (${index + 1} of ${stack.length}). Learn more about [stacked PRs created with forkstack](${STACK_DOCS_URL}) and how to [merge and rebase a stack](${MAINTAINERS_URL}).`,
     renderList(stack, index),
-    // GitHub's own count is already right for the bottom PR.
-    ...(index > 0 && !merged ? [`Changes in this PR only: ${renderDiffSize(pr.id)}`] : []),
     merged
       ? 'Every PR in this stack has merged.'
-      : [renderReviewButton(pr.id), renderStackButton(stackId), renderRebaseButton(stackId)].join(
-          ' '
-        )
+      : [
+          renderReviewButton(pr, stack[index - 1]),
+          renderStackButton(stackId),
+          renderRebaseButton(stackId)
+        ].join(' ')
   ].join('\n\n')
 
   const warning = `> [!${notice?.alert ?? 'WARNING'}]\n> ${body.replaceAll('\n', '\n> ')}`
@@ -78,27 +78,22 @@ function renderRebaseButton(stackId: string) {
   )
 }
 
-function renderReviewButton(prId: string) {
+function renderReviewButton(pr: PullRequest, parent?: PullRequest) {
+  const review = `${SITE_URL}/review/${pr.id}`
+  // GitHub's own count is already right for the bottom PR.
   return renderImageLink(
-    `${SITE_URL}/review/${prId}`,
-    `${SITE_URL}/buttons/review`,
-    "Review only this PR's changes"
-  )
-}
-
-function renderDiffSize(prId: string) {
-  return renderImageLink(
-    `${SITE_URL}/review/${prId}`,
-    `${SITE_URL}/review/${prId}/size.svg`,
-    'View the diff'
+    review,
+    parent ? `${review}/button.svg` : `${SITE_URL}/buttons/review`,
+    "Review only this PR's changes",
+    parent ? `Changes in #${pr.number} only · #${parent.number} → #${pr.number}` : undefined
   )
 }
 
 // GitHub picks the `<source>` that matches the reader's theme, and the alt text keeps the link usable if the image fails to load.
 // Kept on one line: a line break inside `<a>` renders as an underlined gap, and a tag alone on its line starts a raw HTML block without paragraph spacing.
-function renderImageLink(href: string, src: string, alt: string) {
+function renderImageLink(href: string, src: string, alt: string, title?: string) {
   return [
-    `<a href="${href}">`,
+    `<a href="${href}"${title ? ` title="${title}"` : ''}>`,
     '<picture>',
     `<source media="(prefers-color-scheme: dark)" srcset="${src}?theme=dark">`,
     `<img src="${src}" alt="${alt}">`,
