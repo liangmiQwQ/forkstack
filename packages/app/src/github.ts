@@ -76,6 +76,20 @@ const PRS_QUERY = /* GraphQL */ `
   ${PR_FIELDS}
 `
 
+// The review button can use GitHub's own counts when the review covers the entire PR.
+const COUNTED_PRS_QUERY = /* GraphQL */ `
+  query ($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ...PrFields
+      ... on PullRequest {
+        additions
+        deletions
+      }
+    }
+  }
+  ${PR_FIELDS}
+`
+
 // Only the first 100 comments are read. The marker is posted when a stack is created, so it is rarely further down.
 const COMMENTS_QUERY = /* GraphQL */ `
   query ($ids: [ID!]!) {
@@ -352,25 +366,23 @@ export async function fetchPrs(token: string, ids: string[]): Promise<PullReques
   return nodes.map(toPullRequest)
 }
 
-// Counts the changes after `base`, or the PR's whole diff when `base` is `null`.
+type Counts = Pick<DiffSize, 'additions' | 'deletions'>
+export type CountedPr = PullRequest & Counts
+
+export async function fetchPrsWithCounts(token: string, ids: string[]): Promise<CountedPr[]> {
+  const nodes = await requestNodes<PullRequestNode & Counts>(token, COUNTED_PRS_QUERY, ids)
+  return nodes.map(node =>
+    Object.assign(toPullRequest(node), { additions: node.additions, deletions: node.deletions })
+  )
+}
+
 export async function fetchDiffSize(
   token: string,
   pr: PullRequest,
-  base: string | null
+  base: string
 ): Promise<DiffSize> {
   const [owner, repo] = pr.baseRepo.split('/')
   const headers = { authorization: `token ${token}` }
-
-  if (!base) {
-    const { data } = await request('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
-      owner,
-      repo,
-      pull_number: pr.number,
-      headers
-    })
-    return { additions: data.additions, deletions: data.deletions, partial: false }
-  }
-
   const { data } = await request('GET /repos/{owner}/{repo}/compare/{basehead}', {
     owner,
     repo,
@@ -378,7 +390,11 @@ export async function fetchDiffSize(
     per_page: 1,
     headers
   })
-  const files = data.files ?? []
+  const files = data.files
+  // A missing list is not proof of an empty diff. Let the next request retry.
+  if (!files) {
+    throw new Error('GitHub returned a comparison without its files.')
+  }
   return {
     additions: files.reduce((sum, file) => sum + file.additions, 0),
     deletions: files.reduce((sum, file) => sum + file.deletions, 0),
