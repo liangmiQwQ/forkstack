@@ -11,7 +11,7 @@ import { currentBranch, git } from '../git.ts'
 import { createPr, findOpenPr } from '../github.ts'
 import { findLocalStack } from '../local-stack.ts'
 import type { LocalBranch } from '../local-stack.ts'
-import { editDescriptions, readDescriptions } from '../pr-descriptions.ts'
+import { readDescriptions, withEditedDescriptions } from '../pr-descriptions.ts'
 import type { PrDescription } from '../pr-descriptions.ts'
 import { findRemotes, REMOTE_ARGS } from '../remotes.ts'
 import type { Remotes } from '../remotes.ts'
@@ -48,64 +48,78 @@ export const submit = define({
     }
     const remotes = await findRemotes(ctx.values)
     const plan = await planSubmission(remotes, ctx.values)
+    const draft = ctx.values.draft ?? false
+    const pending = plan.proposals.filter(pr => !pr.existing)
+    if (ctx.values.edit && !ctx.values['dry-run'] && pending.length > 0) {
+      return withEditedDescriptions(remotes.upstream, pending, descriptions =>
+        publish(remotes, prepareSubmission(plan, draft, descriptions))
+      )
+    }
+
+    const file = ctx.values['body-file']
+    const descriptions =
+      file === undefined
+        ? undefined
+        : await readDescriptions(
+            file,
+            plan.proposals.map(pr => pr.name)
+          )
+    const submission = prepareSubmission(plan, draft, descriptions)
     if (ctx.values['dry-run']) {
-      preview(remotes, plan)
+      preview(remotes, submission)
       return
     }
-
-    const names = plan.layers.map(layer => layer.name)
-    await git('push', '--quiet', '--force-with-lease', remotes.forkRemote, ...names)
-    console.log(`Pushed ${names.map(name => c.cyan(name)).join(', ')} to ${remotes.fork}`)
-
-    const prIds = plan.below.map(pr => pr.id)
-    for (const layer of plan.layers) {
-      const pr = layer.existing ?? (await createPr(remotes, plan.base, layer.name, layer.content))
-      prIds.push(pr.id)
-      console.log(`${layer.existing ? 'Updated' : 'Opened'} #${pr.number} ${c.dim(pr.url)}`)
-    }
-
-    if (plan.unchanged) {
-      console.log('The stack is linked on forkstack already.')
-      return
-    }
-    await linkStack(
-      prIds,
-      plan.layers.some(layer => !layer.existing),
-      plan.linked?.id
-    )
+    await publish(remotes, submission)
   }
 })
 
-interface SubmitOptions {
-  exclude?: string[]
-  draft?: boolean
-  edit?: boolean
-  'body-file'?: string
-  'dry-run'?: boolean
+type Plan = Awaited<ReturnType<typeof planSubmission>>
+type Submission = ReturnType<typeof prepareSubmission>
+
+async function publish(remotes: Remotes, plan: Submission) {
+  const names = plan.layers.map(layer => layer.name)
+  await git('push', '--quiet', '--force-with-lease', remotes.forkRemote, ...names)
+  console.log(`Pushed ${names.map(name => c.cyan(name)).join(', ')} to ${remotes.fork}`)
+
+  const prIds = plan.below.map(pr => pr.id)
+  for (const layer of plan.layers) {
+    const pr = layer.existing ?? (await createPr(remotes, plan.base, layer.name, layer.content))
+    prIds.push(pr.id)
+    console.log(`${layer.existing ? 'Updated' : 'Opened'} #${pr.number} ${c.dim(pr.url)}`)
+  }
+
+  if (plan.unchanged) {
+    console.log('The stack is linked on forkstack already.')
+    return
+  }
+  await linkStack(
+    prIds,
+    plan.layers.some(layer => !layer.existing),
+    plan.linked?.id
+  )
 }
 
-async function planSubmission(remotes: Remotes, options: SubmitOptions) {
+async function planSubmission(remotes: Remotes, options: { exclude?: string[] }) {
   const trunk = await findTrunk(remotes, { fetch: true })
   const stack = await findLocalStack(trunk.oid, await currentBranch(), remotes.forkRemote, options)
   const stacks = await listStacks()
   const below = stack.length > 1 ? [] : await findRecordedStackBelow(stack[0], stacks)
-  const layers = await planPullRequests(remotes, stack, below.at(-1), options)
+  const proposals = await planPullRequests(remotes, stack, below.at(-1))
 
   // Keep a slot for each new PR so adding a layer always counts as an update.
-  const ids = [...below.map(pr => pr.id), ...layers.map(layer => layer.existing?.id)]
+  const ids = [...below.map(pr => pr.id), ...proposals.map(pr => pr.existing?.id)]
   const linked = stacks.find(stack => stack.prIds.some(id => ids.includes(id)))
   const unchanged =
     linked?.prIds.length === ids.length && linked.prIds.every((id, i) => id === ids[i])
-  return { base: trunk.branch, below, layers, linked, unchanged }
+  return { base: trunk.branch, below, proposals, linked, unchanged }
 }
 
 async function planPullRequests(
   remotes: Remotes,
   stack: LocalBranch[],
-  below: PullRequest | undefined,
-  options: SubmitOptions
+  below: PullRequest | undefined
 ) {
-  const proposals = await Promise.all(
+  return Promise.all(
     stack.map(async (branch, index) => {
       const name = branch.name
       const existing = await findOpenPr(remotes, name)
@@ -118,18 +132,14 @@ async function planPullRequests(
       return { name, existing, title: message.split('\n', 1)[0] || name }
     })
   )
+}
 
-  const file = options['body-file']
-  const pending = proposals.filter(pr => !pr.existing)
-  let descriptions: Map<string, PrDescription> | undefined
-  if (file !== undefined) {
-    const names = stack.map(branch => branch.name)
-    descriptions = await readDescriptions(file, names)
-  } else if (options.edit && !options['dry-run'] && pending.length > 0) {
-    descriptions = await editDescriptions(remotes.upstream, pending)
-  }
-
-  return proposals.map(pr => {
+function prepareSubmission(
+  { proposals, ...plan }: Plan,
+  draft: boolean,
+  descriptions?: Map<string, PrDescription>
+) {
+  const layers = proposals.map(pr => {
     if (pr.existing) {
       return pr
     }
@@ -137,12 +147,13 @@ async function planPullRequests(
     if (!description) {
       throw new Error(`Missing \`<!-- forkstack: ${pr.name} -->\` for the new PR.`)
     }
-    const content = { ...description, draft: options.draft ?? false }
+    const content = { ...description, draft }
     return { name: pr.name, existing: pr.existing, content }
   })
+  return { ...plan, layers }
 }
 
-function preview(remotes: Remotes, plan: Awaited<ReturnType<typeof planSubmission>>) {
+function preview(remotes: Remotes, plan: Submission) {
   console.log(`Would push to ${remotes.fork} and target ${remotes.upstream}:${plan.base}`)
   for (const pr of plan.below) {
     console.log(`  ${pr.headRef} — keep #${pr.number} (already on GitHub)`)
