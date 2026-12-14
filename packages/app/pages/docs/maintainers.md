@@ -41,6 +41,8 @@ The comment on a PR lists the stack with the top PR first and the base branch la
 - **View the stack**, the stack page.
 - **Rebase stack**, the page where you can start a rebase if you have permission.
 
+On every PR above the bottom one, the comment also counts the lines that PR changes on its own. The count in GitHub's header includes the PRs below it.
+
 The stack page is where the live state, checks and review of each PR are shown.
 
 When you review, use the review link, and leave comments about a lower PR on that PR. They get fixed there and reach this PR on the next rebase.

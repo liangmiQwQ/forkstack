@@ -68,3 +68,10 @@ it('drops the links to forkstack once every PR merged, since the stack is delete
   expect(comment).not.toContain('https://forkstack.dev/review/')
   expect(comment).toContain('> Every PR in this stack has merged.')
 })
+
+it("shows a PR's own diff size only above the bottom PR, where GitHub also counts the PRs below", () => {
+  const stack = [pr(1), pr(2)]
+
+  expect(renderComment('stack', stack, 0)).not.toContain('size.svg')
+  expect(renderComment('stack', stack, 1)).toContain('https://forkstack.dev/review/node-2/size.svg')
+})

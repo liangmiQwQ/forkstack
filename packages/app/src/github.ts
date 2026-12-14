@@ -2,9 +2,13 @@ import type { CommentsByPr, PullRequest } from '@forkstack/core/discovery'
 import type { LayerState } from '@forkstack/core/restack-plan'
 import { countMerged } from '@forkstack/core/stack-health'
 import { graphql, GraphqlResponseError } from '@octokit/graphql'
+import { request } from '@octokit/request'
 
 // GitHub's `nodes(ids:)` accepts at most 100 IDs per call.
 const NODES_LIMIT = 100
+
+// GitHub lists at most 300 files of a comparison, and has no total for the rest.
+const COMPARE_FILES_LIMIT = 300
 
 // Shared by the search and by fetching stored PRs, so both return the same `PullRequest` shape.
 const PR_FIELDS = /* GraphQL */ `
@@ -293,6 +297,13 @@ export interface RestackState {
   needsSignature: boolean
 }
 
+export interface DiffSize {
+  additions: number
+  deletions: number
+  /** The diff has more files than GitHub lists, so the counts are too low. */
+  partial: boolean
+}
+
 export interface MaintainerEdits {
   state: PullRequest['state']
   maintainerCanModify: boolean
@@ -339,6 +350,40 @@ export async function fetchLogin(token: string): Promise<string> {
 export async function fetchPrs(token: string, ids: string[]): Promise<PullRequest[]> {
   const nodes = await requestNodes<PullRequestNode>(token, PRS_QUERY, ids)
   return nodes.map(toPullRequest)
+}
+
+// Counts the changes after `base`, or the PR's whole diff when `base` is `null`.
+export async function fetchDiffSize(
+  token: string,
+  pr: PullRequest,
+  base: string | null
+): Promise<DiffSize> {
+  const [owner, repo] = pr.baseRepo.split('/')
+  const headers = { authorization: `token ${token}` }
+
+  if (!base) {
+    const { data } = await request('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+      owner,
+      repo,
+      pull_number: pr.number,
+      headers
+    })
+    return { additions: data.additions, deletions: data.deletions, partial: false }
+  }
+
+  const { data } = await request('GET /repos/{owner}/{repo}/compare/{basehead}', {
+    owner,
+    repo,
+    basehead: `${base}...${pr.headOid}`,
+    per_page: 1,
+    headers
+  })
+  const files = data.files ?? []
+  return {
+    additions: files.reduce((sum, file) => sum + file.additions, 0),
+    deletions: files.reduce((sum, file) => sum + file.deletions, 0),
+    partial: files.length >= COMPARE_FILES_LIMIT
+  }
 }
 
 export function fetchMaintainerEdits(token: string, ids: string[]): Promise<MaintainerEdits[]> {

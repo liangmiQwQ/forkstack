@@ -20,7 +20,7 @@ const GAP = 8
 const FONT_SIZE = 14
 
 // An image can't load web fonts, so the label uses the system font stack GitHub uses for its own buttons.
-const SANS =
+export const SANS =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
 
 // An image can't measure text either, so the width comes from Helvetica's character widths (per 1000 units of font size).

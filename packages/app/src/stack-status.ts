@@ -1,8 +1,10 @@
 import type { PullRequest } from '@forkstack/core/discovery'
+import { findReviewBase } from '@forkstack/core/review'
 import { env } from 'void/env'
 import { kv } from 'void/kv'
 
-import { fetchPrs } from './github.ts'
+import { fetchDiffSize, fetchPrs } from './github.ts'
+import type { DiffSize } from './github.ts'
 import { checkSigningKey, readRebaseOptions } from './restack.ts'
 import type { RebaseOptions } from './restack.ts'
 import { getStack } from './stack.ts'
@@ -14,6 +16,7 @@ const TTL_SECONDS = 60
 
 const prsByStack = kv.map<PullRequest[]>('stack-status')
 const optionsByStack = kv.map<RebaseOptions>('rebase-options')
+const sizesByRange = kv.map<DiffSize>('diff-sizes')
 
 // Returns the stack's PRs bottom to top, or `null` when the stack does not exist.
 export function fetchStackPrs(stackId: string): Promise<PullRequest[] | null> {
@@ -36,6 +39,14 @@ export async function fetchRebaseOptions(stack: StoredStack): Promise<RebaseOpti
     readRebaseOptions(stack.prs.map(pr => pr.id))
   )
   return checkSigningKey(options, stack.userId)
+}
+
+// The size of one PR's own changes, without the PRs below it. Keyed by commits, so a push is never answered with the old size.
+export function fetchOwnDiffSize(stack: PullRequest[], pr: PullRequest): Promise<DiffSize> {
+  const base = findReviewBase(stack, pr.id)
+  return readThrough(sizesByRange, `${base ?? pr.id}..${pr.headOid}`, () =>
+    fetchDiffSize(env.GITHUB_BOT_TOKEN, pr, base)
+  )
 }
 
 // Called whenever forkstack learns the branches moved.
