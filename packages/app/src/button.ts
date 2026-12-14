@@ -85,8 +85,8 @@ function renderDiffSize(size: DiffSize, palette: Palette, dividerX: number) {
   return {
     width: DIVIDER_GAP * 2 + width,
     svg: [
-      `<path d="M${dividerX} 9v14" stroke="${palette.border}"/>`,
-      `<text x="${dividerX + DIVIDER_GAP}" y="${HEIGHT / 2 + 5}" textLength="${width}" lengthAdjust="spacingAndGlyphs" font-family="${SANS}" font-size="13" font-weight="600">${spans.join(' ')}</text>`
+      `<path d="M${dividerX + 0.5} 10v12" stroke="${palette.border}"/>`,
+      `<text x="${dividerX + DIVIDER_GAP}" y="${HEIGHT / 2 + 4.5}" textLength="${width}" lengthAdjust="spacingAndGlyphs" font-family="${SANS}" font-size="13" font-weight="500">${spans.join(' ')}</text>`
     ].join('\n')
   }
 }
