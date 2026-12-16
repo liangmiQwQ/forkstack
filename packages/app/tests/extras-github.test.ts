@@ -2,7 +2,7 @@ import { GraphqlResponseError } from '@octokit/graphql'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
-  compareDefaultBranch,
+  fastForwardBranch,
   deleteBranchAtOid,
   fetchExtrasPr,
   isRefUpdateRejected
@@ -20,7 +20,7 @@ describe('pull request snapshot query', () => {
     )
     vi.stubGlobal('fetch', fetch)
 
-    await expect(fetchExtrasPr('token', 'PR_1', 'feature')).resolves.toBeNull()
+    await expect(fetchExtrasPr('token', 'PR_1', 'feature', true)).resolves.toBeNull()
 
     const payload = fetch.mock.calls[0][1]?.body
     expect(typeof payload).toBe('string')
@@ -30,57 +30,7 @@ describe('pull request snapshot query', () => {
   })
 })
 
-describe('default branch comparison', () => {
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('uses the merge base and behind count to allow only fast-forward', async () => {
-    const fetch = vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>(
-      () =>
-        Promise.resolve(
-          Response.json({
-            merge_base_commit: { sha: HEAD },
-            base_commit: { sha: HEAD },
-            ahead_by: 2,
-            behind_by: 0,
-            total_commits: 2
-          })
-        )
-    )
-    vi.stubGlobal('fetch', fetch)
-
-    await expect(
-      compareDefaultBranch('token', 'upstream/repo', 'me', 'main', 'main', HEAD, AFTER_MERGE)
-    ).resolves.toEqual({ fastForward: true, forkOid: HEAD, upstreamOid: AFTER_MERGE })
-  })
-
-  it('rejects divergence when the merge base is not the fork head', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          Response.json({
-            merge_base_commit: { sha: AFTER_MERGE },
-            ahead_by: 1,
-            behind_by: 2
-          })
-        )
-      )
-    )
-
-    const result = await compareDefaultBranch(
-      'token',
-      'upstream/repo',
-      'me',
-      'main',
-      'main',
-      HEAD,
-      AFTER_MERGE
-    )
-    expect(result?.fastForward).toBe(false)
-  })
-})
-
-describe('conditional ref deletion', () => {
+describe('conditional ref updates', () => {
   it('recognizes GraphQL beforeOid and protection rejections', () => {
     const error = new GraphqlResponseError(
       { method: 'POST', url: 'https://api.github.com/graphql', headers: {} },
@@ -103,27 +53,42 @@ describe('conditional ref deletion', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('sends beforeOid and the zero object id for an atomic ref deletion', async () => {
-    const fetch = vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>(
-      () => Promise.resolve(Response.json({ data: { updateRefs: { clientMutationId: null } } }))
-    )
-    vi.stubGlobal('fetch', fetch)
+  it.each([
+    {
+      ref: 'feature',
+      afterOid: '0'.repeat(40),
+      update: () => deleteBranchAtOid('token', 'REPO', 'feature', HEAD)
+    },
+    {
+      ref: 'develop',
+      afterOid: AFTER_MERGE,
+      update: () => fastForwardBranch('token', 'REPO', 'develop', HEAD, AFTER_MERGE)
+    }
+  ])(
+    'checks the exact tip of $ref without forcing the update',
+    async ({ ref, afterOid, update }) => {
+      const fetch = vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>(
+        () => Promise.resolve(Response.json({ data: { updateRefs: { clientMutationId: null } } }))
+      )
+      vi.stubGlobal('fetch', fetch)
 
-    await deleteBranchAtOid('token', 'REPO', 'feature', HEAD)
+      await update()
+      expect(fetch).toHaveBeenCalledOnce()
 
-    const payload = fetch.mock.calls[0][1]?.body
-    expect(typeof payload).toBe('string')
-    const body = JSON.parse(payload as string)
-    expect(body.variables).toEqual({
-      repositoryId: 'REPO',
-      refUpdates: [
-        {
-          name: 'refs/heads/feature',
-          beforeOid: HEAD,
-          afterOid: '0000000000000000000000000000000000000000',
-          force: false
-        }
-      ]
-    })
-  })
+      const payload = fetch.mock.calls[0][1]?.body
+      expect(typeof payload).toBe('string')
+      const body = JSON.parse(payload as string)
+      expect(body.variables).toEqual({
+        repositoryId: 'REPO',
+        refUpdates: [
+          {
+            name: `refs/heads/${ref}`,
+            beforeOid: HEAD,
+            afterOid,
+            force: false
+          }
+        ]
+      })
+    }
+  )
 })

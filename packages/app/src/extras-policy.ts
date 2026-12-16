@@ -25,7 +25,7 @@ export function canDeleteBranch(pr: ExtrasPrSnapshot, mergeHead: string) {
   return (
     pr.headRefName !== repo.defaultBranchRef.name &&
     ref.associatedPullRequests.totalCount === 0 &&
-    repo.pullRequests.totalCount === 0
+    repo.pullRequests?.totalCount === 0
   )
 }
 

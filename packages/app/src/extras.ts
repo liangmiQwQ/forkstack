@@ -5,7 +5,6 @@ import { queues } from 'void/queues'
 import { readGithubToken } from './account.ts'
 import type { ExtrasPrSnapshot } from './extras-github.ts'
 import {
-  compareDefaultBranch,
   deleteBranchAtOid,
   fastForwardBranch,
   fetchExtrasPr,
@@ -15,7 +14,6 @@ import {
 } from './extras-github.ts'
 import { canDeleteBranch, pendingActions, restackSucceeded } from './extras-policy.ts'
 import {
-  findExtrasFork,
   getExtrasPr,
   listEnabledExtrasForks,
   listExtrasUserIds,
@@ -26,7 +24,7 @@ import {
   saveMergedHead,
   recordMergedPr
 } from './extras-settings.ts'
-import type { ExtrasFork, ExtrasPr } from './extras-settings.ts'
+import type { ExtrasFeature, ExtrasFork, ExtrasPr } from './extras-settings.ts'
 import { canWrite, fetchPrs } from './github.ts'
 import { findStackId, getStack } from './stack.ts'
 
@@ -119,11 +117,7 @@ export async function processExtrasPr(userId: string, prId: string): Promise<voi
   if (!stored) {
     return
   }
-  const fork = await findExtrasFork(userId, stored.fork)
-  if (!fork) {
-    return
-  }
-  const actions = pendingActions(fork, stored)
+  const { actions } = stored
   if (!actions.deleteMergedBranch && !actions.syncDefaultBranch) {
     return
   }
@@ -135,7 +129,7 @@ export async function processExtrasPr(userId: string, prId: string): Promise<voi
 
   let pr: ExtrasPrSnapshot | null
   try {
-    pr = await fetchExtrasPr(token, prId, stored.headRef)
+    pr = await fetchExtrasPr(token, prId, stored.headRef, actions.deleteMergedBranch)
   } catch (error) {
     if (isUnavailableGrant(error)) {
       return
@@ -178,39 +172,22 @@ async function syncDefaultBranch(
   repo: NonNullable<ExtrasPrSnapshot['headRepository']>,
   base: ExtrasPrSnapshot['baseRepository']
 ) {
-  const { userId, prId } = stored
   const fork = repo.defaultBranchRef
-  const upstream = base?.defaultBranchRef
-  if (!fork || !upstream || base.nameWithOwner.toLowerCase() === repo.nameWithOwner.toLowerCase()) {
-    await markExtrasHandled(userId, prId, 'syncDefaultBranch')
-    return
-  }
-  const comparison = await compareDefaultBranch(
-    token,
-    base.nameWithOwner,
-    repo.nameWithOwner.split('/')[0],
-    fork.name,
-    upstream.name,
-    fork.target.oid,
-    upstream.target.oid
-  )
-  if (!comparison?.fastForward || comparison.forkOid === comparison.upstreamOid) {
-    await markExtrasHandled(userId, prId, 'syncDefaultBranch')
+  const upstreamOid = base?.defaultBranchRef?.target.oid
+  if (
+    !fork ||
+    !upstreamOid ||
+    fork.target.oid === upstreamOid ||
+    base.nameWithOwner.toLowerCase() === repo.nameWithOwner.toLowerCase()
+  ) {
+    await markExtrasHandled(stored.userId, stored.prId, 'syncDefaultBranch')
     return
   }
 
-  const currentFork = await findExtrasFork(userId, stored.fork)
-  if (!currentFork || !pendingActions(currentFork, stored).syncDefaultBranch) {
-    return
-  }
-  try {
-    await fastForwardBranch(token, repo.id, fork.name, comparison.forkOid, comparison.upstreamOid)
-  } catch (error) {
-    if (!isRefUpdateRejected(error)) {
-      throw error
-    }
-  }
-  await markExtrasHandled(userId, prId, 'syncDefaultBranch')
+  // GitHub checks both the expected tip and fast-forward ancestry in the same mutation.
+  await applyIfPending(stored, 'syncDefaultBranch', () =>
+    fastForwardBranch(token, repo.id, fork.name, fork.target.oid, upstreamOid)
+  )
 }
 
 async function deleteMergedBranch(
@@ -220,7 +197,7 @@ async function deleteMergedBranch(
   repositoryId: string
 ) {
   const { userId, prId } = stored
-  const head = stored.headOid ?? headAtMerge(pr.timelineItems)
+  const head = stored.headOid ?? (pr.timelineItems && headAtMerge(pr.timelineItems))
   if (!head || stored.headRef !== pr.headRefName || !canDeleteBranch(pr, head)) {
     await markExtrasHandled(userId, prId, 'deleteMergedBranch')
     return
@@ -233,21 +210,31 @@ async function deleteMergedBranch(
     return
   }
 
-  // A user can disable cleanup or unlink the stack while the GitHub checks run.
-  const fork = await findExtrasFork(userId, stored.fork)
+  await applyIfPending(stored, 'deleteMergedBranch', () =>
+    deleteBranchAtOid(token, repositoryId, stored.headRef, head)
+  )
+}
+
+// A user can disable either tool or unlink a stack while the GitHub checks run.
+async function applyIfPending(
+  { userId, prId }: ExtrasPr,
+  feature: ExtrasFeature,
+  update: () => Promise<void>
+) {
   const current = await getExtrasPr(userId, prId)
-  if (!fork || !current || !pendingActions(fork, current).deleteMergedBranch) {
+  if (!current?.actions[feature]) {
     return
   }
-
   try {
-    await deleteBranchAtOid(token, repositoryId, stored.headRef, head)
+    await update()
   } catch (error) {
-    if (!isRefUpdateRejected(error) && !(error instanceof RequestError && error.status === 404)) {
+    const alreadyGone =
+      feature === 'deleteMergedBranch' && error instanceof RequestError && error.status === 404
+    if (!alreadyGone && !isRefUpdateRejected(error)) {
       throw error
     }
   }
-  await markExtrasHandled(userId, prId, 'deleteMergedBranch')
+  await markExtrasHandled(userId, prId, feature)
 }
 
 async function dependentRestackSucceeded(token: string, stored: ExtrasPr) {

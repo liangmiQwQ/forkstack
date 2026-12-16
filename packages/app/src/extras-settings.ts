@@ -11,7 +11,7 @@ const fields = {
   syncDefaultBranch: { enabled: 'syncEnabledAt', handled: 'defaultHandledAt' }
 } as const
 
-type ExtrasFeature = keyof typeof fields
+export type ExtrasFeature = keyof typeof fields
 
 export function listExtrasForks(userId: string): Promise<ExtrasFork[]> {
   return db
@@ -110,11 +110,19 @@ export async function recordMergedPr(
 }
 
 export async function getExtrasPr(userId: string, prId: string) {
-  return db
-    .select()
+  const row = await db
+    .select({ pr: extrasPrTable, fork: extrasForkTable })
     .from(extrasPrTable)
+    .innerJoin(
+      extrasForkTable,
+      and(
+        eq(extrasForkTable.userId, extrasPrTable.userId),
+        eq(extrasForkTable.fork, extrasPrTable.fork)
+      )
+    )
     .where(and(eq(extrasPrTable.userId, userId), eq(extrasPrTable.prId, prId)))
     .get()
+  return row && { ...row.pr, actions: pendingActions(row.fork, row.pr) }
 }
 
 export function listPendingExtrasPrs(userId: string): Promise<ExtrasPr[]> {
