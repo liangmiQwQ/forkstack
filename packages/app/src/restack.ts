@@ -23,6 +23,9 @@ export type RestackResult =
   | { state: 'needs-signature' }
   | { state: 'unverified'; reason: string }
 
+// Keep the exact heads for cleanup without exposing them in the live status.
+type RestackRun = RestackResult & { heads?: Record<string, string> }
+
 // Each replayed commit costs about five GitHub requests, and a Worker invocation can only make so many.
 const MAX_COMMITS = 100
 
@@ -86,7 +89,7 @@ export async function restack(
   prIds: string[],
   onMain: boolean,
   ownerId: string
-): Promise<RestackResult> {
+): Promise<RestackRun> {
   const token = await readGithubToken(ownerId)
   if (!token) {
     return { state: 'signed-out' }
@@ -108,14 +111,14 @@ async function restackAs(
   prIds: string[],
   onMain: boolean,
   ownerId: string
-): Promise<RestackResult> {
+): Promise<RestackRun> {
   const plan = await inspectRestack(token, prIds)
   if (plan.state !== 'ready') {
     return plan
   }
   const { stack: state, plans, targets } = plan
   if (!(onMain ? targets.onMain : targets.layersOnly)) {
-    return { state: 'done', updated: 0 }
+    return completedRestack(plans, [])
   }
 
   // A layer that merged its parent or the base branch is replayed twice, once to check it and once onto its new parent.
@@ -147,7 +150,16 @@ async function restackAs(
     await git.updateBranches(state.repositoryId, result.updates)
   }
 
-  return result.stopped ?? { state: 'done', updated: result.updates.length }
+  return result.stopped ?? completedRestack(plans, result.updates)
+}
+
+function completedRestack(plans: LayerPlan[], updates: RefUpdate[]): RestackRun {
+  // Reading the refs again would mistake a concurrent push for the result of this restack.
+  const moved = new Map(updates.map(update => [update.ref, update.afterOid]))
+  const heads = Object.fromEntries(
+    plans.map(plan => [plan.prId, moved.get(plan.ref) ?? plan.headOid])
+  )
+  return { state: 'done', updated: updates.length, heads }
 }
 
 async function withScratchBranch<T>(git: Git, oid: string, run: (scratch: string) => Promise<T>) {
