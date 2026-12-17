@@ -20,6 +20,11 @@ import type { StoredStack } from '../../src/stack.ts'
 export type Props = InferProps<typeof loader>
 
 const PR_IDS = v.pipe(v.array(v.string()), v.minLength(2))
+const REBASE_UPDATE = v.object({
+  stackId: v.string(),
+  prIds: PR_IDS,
+  confirmUnsigned: v.optional(v.string())
+})
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login' })
@@ -79,21 +84,21 @@ export const actions = {
     }
   }),
 
-  rebaseAndUpdateStack: defineHandler.withValidator({
-    body: v.object({ stackId: v.string(), prIds: PR_IDS })
-  })(async (c, { body }) => {
-    const user = requireAuth(c)
-    const token = await getGithubToken(c, user.id)
-    const updated = await withGithubSignIn(
-      rebaseAndUpdateStack(user.id, token, body, new URL(c.req.url).origin)
-    )
-    if (!updated) {
-      throw new HTTPException(409, { message: 'This stack changed on GitHub. Reload and retry.' })
-    }
+  rebaseAndUpdateStack: defineHandler.withValidator({ body: REBASE_UPDATE })(
+    async (c, { body }) => {
+      const user = requireAuth(c)
+      const token = await getGithubToken(c, user.id)
+      const updated = await withGithubSignIn(
+        rebaseAndUpdateStack(user.id, token, body, new URL(c.req.url).origin)
+      )
+      if (!updated) {
+        throw new HTTPException(409, { message: 'This stack changed on GitHub. Reload and retry.' })
+      }
 
-    // The rebase runs in the background, and this page follows it and shows its result.
-    return c.redirect(`/stacks/${body.stackId}/restack`)
-  }),
+      // The rebase runs in the background, and this page follows it and shows its result.
+      return c.redirect(`/stacks/${body.stackId}/restack`)
+    }
+  ),
 
   removePr: defineHandler.withValidator({
     body: v.object({ prId: v.string() })

@@ -17,7 +17,7 @@ const BUTTON_SECONDS = 15 * 60
 const RANGE_SECONDS = 30 * 24 * 60 * 60
 
 const prsByStack = kv.map<{ prs: CountedPr[]; fetchedAt: number }>('stack-snapshots')
-const optionsByStack = kv.map<RebaseOptions>('rebase-options')
+const optionsByStack = kv.map<Awaited<ReturnType<typeof readRebaseOptions>>>('rebase-options-v2')
 const sizesByRange = kv.map<DiffSize>('diff-sizes')
 
 // Pages and review redirects need fresh status even when no one pushed.

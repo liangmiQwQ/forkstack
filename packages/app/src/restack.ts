@@ -7,8 +7,9 @@ import { readGithubToken } from './account.ts'
 import { createGit } from './git.ts'
 import type { Git, RefUpdate } from './git.ts'
 import { canWrite, fetchRestackState, fetchViewerPermission } from './github.ts'
+import type { RestackState } from './github.ts'
 import { replayLayer } from './replay.ts'
-import { findSigningKey, loadSigner } from './signing-key.ts'
+import { allowsUnsignedRebases, findSigningKey, loadSigner } from './signing-key.ts'
 import type { Signer } from './signing.ts'
 
 export type RestackResult =
@@ -21,6 +22,7 @@ export type RestackResult =
   | { state: 'signed-out' }
   | { state: 'no-access'; repo: string }
   | { state: 'needs-signature' }
+  | { state: 'needs-confirmation' }
   | { state: 'unverified'; reason: string }
 
 // Each replayed commit costs about five GitHub requests, and a Worker invocation can only make so many.
@@ -47,36 +49,82 @@ async function inspectRestack(token: string, prIds: string[]) {
   } as const
 }
 
-export type RebaseOptions = Awaited<ReturnType<typeof readRebaseOptions>>
+export interface RebaseOptions {
+  onMain: boolean
+  layersOnly: boolean
+  problem: string | null
+  confirmUnsigned?: string
+}
+
+// A one-time confirmation covers only the base and open PR heads the user saw.
+export function signingRequirements(state: RestackState, open = state.layers.slice(state.merged)) {
+  return {
+    required: state.requiresSignatures,
+    verifiedRevision: open.some(layer => state.verifiedPrIds.has(layer.prId))
+      ? [state.mainOid, ...open.map(layer => layer.headOid)].join(':')
+      : undefined
+  }
+}
+
+type SigningRequirements = ReturnType<typeof signingRequirements>
+
+async function canRebaseUnsigned(
+  signing: SigningRequirements,
+  ownerId: string,
+  confirmUnsigned?: string
+) {
+  if (signing.required) {
+    return false
+  }
+  return (
+    !signing.verifiedRevision ||
+    signing.verifiedRevision === confirmUnsigned ||
+    allowsUnsignedRebases(ownerId)
+  )
+}
 
 // Anyone viewing the stack reads the options, so the bot reads GitHub for them.
 export async function readRebaseOptions(prIds: string[]) {
   const plan = await inspectRestack(env.GITHUB_BOT_TOKEN, prIds)
   if (plan.state === 'ready') {
-    return { ...plan.targets, needsSignature: plan.stack.needsSignature, problem: null }
+    return { ...plan.targets, signing: signingRequirements(plan.stack), problem: null }
   }
   const problem =
     plan.state === 'ambiguous'
       ? `The commits belonging to each layer could not be determined${plan.merge ? `, because of merge ${plan.merge.slice(0, 7)}` : ''}. Rebase locally.`
       : 'This stack cannot be rebased automatically. Check the pull requests on GitHub.'
-  return { onMain: false, layersOnly: false, needsSignature: false, problem }
+  return { onMain: false, layersOnly: false, signing: null, problem }
 }
 
 // Kept apart from `readRebaseOptions`, whose result is cached, so a key the author just added counts right away.
 export async function checkSigningKey(
-  options: RebaseOptions,
+  options: Awaited<ReturnType<typeof readRebaseOptions>>,
   ownerId: string
 ): Promise<RebaseOptions> {
-  if (!options.needsSignature || options.problem || (await findSigningKey(ownerId))) {
-    return options
+  const { signing, ...targets } = options
+  if (!targets.onMain || !signing) {
+    return targets
+  }
+  if (!signing.required) {
+    return { ...targets, confirmUnsigned: await unsignedConfirmation(signing, ownerId) }
+  }
+  if (await findSigningKey(ownerId)) {
+    return targets
   }
   return {
-    ...options,
     onMain: false,
     layersOnly: false,
     problem:
-      'This stack has verified commits, or its base branch requires signed commits, and a web rebase would leave the new commits unsigned. The author can add a signing key in Settings, or rebase locally with forkstack rebase.'
+      'The base branch requires signed commits. The stack author can add a signing key in Settings or rebase locally with forkstack rebase.'
   }
+}
+
+export async function unsignedConfirmation(signing: SigningRequirements, ownerId: string) {
+  const skip =
+    signing.required ||
+    (await canRebaseUnsigned(signing, ownerId)) ||
+    (await findSigningKey(ownerId))
+  return skip ? undefined : signing.verifiedRevision
 }
 
 // Read GitHub again when the queued job runs; a branch can move after the request.
@@ -85,7 +133,8 @@ export async function checkSigningKey(
 export async function restack(
   prIds: string[],
   onMain: boolean,
-  ownerId: string
+  ownerId: string,
+  confirmUnsigned?: string
 ): Promise<RestackResult> {
   const token = await readGithubToken(ownerId)
   if (!token) {
@@ -93,7 +142,7 @@ export async function restack(
   }
 
   try {
-    return await restackAs(token, prIds, onMain, ownerId)
+    return await restackAs(token, prIds, onMain, ownerId, confirmUnsigned)
   } catch (error) {
     // GitHub answers 401 once the owner revokes forkstack's grant.
     if (error instanceof RequestError && error.status === 401) {
@@ -107,7 +156,8 @@ async function restackAs(
   token: string,
   prIds: string[],
   onMain: boolean,
-  ownerId: string
+  ownerId: string,
+  confirmUnsigned?: string
 ): Promise<RestackResult> {
   const plan = await inspectRestack(token, prIds)
   if (plan.state !== 'ready') {
@@ -125,8 +175,8 @@ async function restackAs(
   }
 
   const signer = await loadSigner(ownerId)
-  if (!signer && state.needsSignature) {
-    return { state: 'needs-signature' }
+  if (!signer && !(await canRebaseUnsigned(signingRequirements(state), ownerId, confirmUnsigned))) {
+    return { state: state.requiresSignatures ? 'needs-signature' : 'needs-confirmation' }
   }
 
   // 2. Replay the commits in the fork, on a scratch branch the merge API can work on

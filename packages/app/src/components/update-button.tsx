@@ -32,7 +32,7 @@ export function UpdateButton({
   const { action, icon, title, confirmLabel, pendingLabel } = UPDATE_KINDS[update.kind]
   const form = useForm(
     action,
-    { stackId: update.stackId, prIds: update.prIds },
+    { stackId: update.stackId, prIds: update.prIds, confirmUnsigned: update.confirmUnsigned },
     { throwOnError: false }
   )
 
@@ -44,7 +44,7 @@ export function UpdateButton({
       icon={icon}
       label='Update'
       title={title}
-      confirmLabel={confirmLabel}
+      confirmLabel={update.confirmUnsigned ? 'Rebase without signing' : confirmLabel}
       pendingLabel={pendingLabel}
       // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- the preview goes below the text, and the React Compiler memoizes it.
       preview={<StackChanges layers={update.layers} />}
@@ -62,6 +62,11 @@ function UpdateText({ update }: { update: ConfirmableUpdate }) {
       {(update.kind === 'update' || hasChanges(update.layers)) &&
         `${describeChanges(update.layers)}. A pull request that leaves the stack loses its forkstack comment, but stays on GitHub. `}
       The stack keeps its link and comments.
+      {update.confirmUnsigned && (
+        <strong className='mt-2 block font-medium text-amber-700 dark:text-amber-400'>
+          Rewritten commits will lose their verified signatures. This applies only to this rebase.
+        </strong>
+      )}
     </>
   )
 }

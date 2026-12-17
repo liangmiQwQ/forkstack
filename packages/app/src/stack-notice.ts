@@ -49,8 +49,11 @@ export function describeStack(
     case 'no-access': {
       return problem('Author lost push access')
     }
-    case 'needs-signature': {
-      return problem('Needs a signing key')
+    case 'needs-signature':
+    case 'needs-confirmation': {
+      return options.confirmUnsigned
+        ? problem('Review unsigned rebase')
+        : { kind: 'idle', label: 'Rebase the stack' }
     }
     case 'unverified': {
       return problem('Signature not verified')

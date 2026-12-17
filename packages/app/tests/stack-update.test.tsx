@@ -27,6 +27,7 @@ const world = vi.hoisted(() => ({
   branches: [] as Branch[],
   saved: [] as StoredStack[],
   problem: null as string | null,
+  verifiedPr: null as string | null,
   // Whether the check can read the PRs. It rejects when the request to GitHub fails.
   canRead: () => Promise.resolve(true),
   // What each form on the page submits.
@@ -45,6 +46,10 @@ vi.mock('@void/react', () => ({
 }))
 vi.mock('void/auth', () => ({ requireAuth: () => ({ id: 'author' }) }))
 vi.mock('../src/account.ts', () => ({ getGithubToken: () => Promise.resolve('token') }))
+vi.mock('../src/signing-key.ts', () => ({
+  allowsUnsignedRebases: () => Promise.resolve(false),
+  findSigningKey: () => Promise.resolve()
+}))
 vi.mock('void/client', () => ({}))
 vi.mock('void/env', () => ({ env: { GITHUB_BOT_TOKEN: 'bot' } }))
 vi.mock('void/kv', () => ({ kv: { map: () => ({ delete: () => Promise.resolve() }) } }))
@@ -68,8 +73,8 @@ vi.mock('../src/stack.ts', () => ({
 vi.mock('../src/restack-job.ts', () => ({
   needsRestack: () =>
     world.problem ? Promise.reject(new Error(world.problem)) : Promise.resolve(true),
-  queueRestack: (stackId: string, onMain: boolean) => {
-    world.done.push({ rebased: stackId, onMain })
+  queueRestack: (stackId: string, onMain: boolean, confirmUnsigned?: string) => {
+    world.done.push({ rebased: stackId, onMain, confirmUnsigned })
     return Promise.resolve()
   }
 }))
@@ -77,7 +82,13 @@ vi.mock('../src/github.ts', () => ({
   searchOpenPrs: () => Promise.resolve(world.branches.map(branch => branch.pr)),
   fetchPrs: (_token: string, ids: string[]) => Promise.resolve(pick(ids).map(branch => branch.pr)),
   fetchRestackState: async (_token: string, ids: string[]) =>
-    (await world.canRead()) ? { layers: pick(ids).map(branch => branch.layer) } : null
+    (await world.canRead())
+      ? {
+          layers: pick(ids).map(branch => branch.layer),
+          mainOid: 'main',
+          verifiedPrIds: new Set(ids.filter(id => id === world.verifiedPr))
+        }
+      : null
 }))
 
 function pick(ids: string[]) {
@@ -153,6 +164,7 @@ beforeEach(() => {
     }
   ]
   world.problem = null
+  world.verifiedPr = null
   world.canRead = () => Promise.resolve(true)
   world.done = []
 })
@@ -218,6 +230,36 @@ it('changes nothing when forkstack cannot rebase the stack', async () => {
     rebaseAndUpdateStack('author', 'token', update, 'https://forkstack.test')
   ).rejects.toThrow('Add a signing key.')
   expect(world.done).toEqual([])
+})
+
+it('warns before rebasing a verified PR that joins the stack and sends the confirmation', async () => {
+  world.branches = [
+    branch(1, ['main', '1a', '1b']),
+    branch(2, ['main', '1a', '2a']),
+    branch(3, ['main', '1a', '2a', '3a']),
+    branch(4, ['main', '1a', '2a', '3a', '4a'])
+  ]
+  world.verifiedPr = 'PR_4'
+  const update = await findOnlyUpdate()
+  const dashboard = renderToStaticMarkup(<UpdateButton update={update} callbackURL='/dashboard' />)
+  expect(dashboard).toContain('Rebase without signing')
+  expect(await renderFindStacks()).toContain('Rebase without signing')
+  await submit(world.forms[0])
+  expect(world.done.at(-1)).toMatchObject({ rebased: 'stack', confirmUnsigned: expect.any(String) })
+})
+
+it('ignores verified commits on a PR that leaves while the other PRs need a rebase', async () => {
+  world.branches = [
+    branch(1, ['main', '1a']),
+    branch(2, ['main', '2a', '2b']),
+    branch(3, ['main', '2a', '3a']),
+    branch(4, ['main', '2a', '3a', '4a'])
+  ]
+  world.verifiedPr = 'PR_1'
+  const update = await findOnlyUpdate()
+  expect(update.kind).toBe('rebase')
+  expect(changes(update)).toEqual(['#1 removed', '#2 kept', '#3 kept', '#4 added'])
+  expect(update.confirmUnsigned).toBeUndefined()
 })
 
 it('still removes a bottom PR the others moved off, with a normal update', async () => {
