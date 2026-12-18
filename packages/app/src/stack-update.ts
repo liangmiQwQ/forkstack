@@ -7,8 +7,8 @@ import { isRejectedGithubGrant } from './github-sign-in.ts'
 import { fetchRestackState, searchOpenPrs } from './github.ts'
 import type { RestackState } from './github.ts'
 import { requirePushHook } from './push-hook.ts'
+import { previewSigning, signingRequirements } from './rebase-signing.ts'
 import { needsRestack, queueRestack } from './restack-job.ts'
-import { signingRequirements, unsignedConfirmation } from './restack.ts'
 import { findLinkCandidates, saveMembers } from './stack-link.ts'
 import type { LinkCandidate, StackUpdate } from './stack-link.ts'
 import { membersAfter } from './stack-members.ts'
@@ -55,13 +55,15 @@ export async function searchLinkCandidates(
   const stacks = discoverStacks(await searchOpenPrs(token))
   const candidates = await findLinkCandidates(token, await keepAdminStacks(token, stacks), saved)
   const updates = candidates.map(candidate => candidate.update).filter(update => update !== null)
+  const owners = new Map(saved.map(stack => [stack.id, stack.userId]))
   return Promise.all(
     candidates.map(async ({ prs, update }) => {
-      const owner = saved.find(stack => stack.id === update?.stackId)
-      return {
-        prs,
-        update: update && owner ? await checkUpdate(token, update, updates, owner.userId) : null
+      if (!update) {
+        return { prs, update: null }
       }
+      // Only saved stacks have updates.
+      const ownerId = owners.get(update.stackId)!
+      return { prs, update: await checkUpdate(token, update, updates, ownerId) }
     })
   )
 }
@@ -105,11 +107,12 @@ async function keepLayersBelow(
 
   const belowIds = below.map(layer => layer.prId)
   const signing = signingRequirements(state, [...below, ...found])
+  const { confirmUnsigned } = await previewSigning(signing, ownerId)
   return {
     ...update,
     kind: 'rebase',
     layers: keepLayers(update.layers, belowIds),
-    confirmUnsigned: await unsignedConfirmation(signing, ownerId)
+    confirmUnsigned
   }
 }
 
@@ -135,7 +138,7 @@ function keepLayers(layers: LayerChange[], ids: string[]): LayerChange[] {
 export async function rebaseAndUpdateStack(
   userId: string,
   token: string,
-  confirmed: { stackId: string; prIds: string[]; confirmUnsigned?: string },
+  confirmed: Pick<ConfirmableUpdate, 'stackId' | 'prIds' | 'confirmUnsigned'>,
   origin: string
 ): Promise<boolean> {
   const saved = await listStacks(userId)
@@ -154,11 +157,12 @@ export async function rebaseAndUpdateStack(
 
   // Checked before saving, so a stack forkstack can't rebase stays as it is.
   const members = membersAfter(update)
-  const rebase = await needsRestack({ ...stack, prs: members }, false, confirmed.confirmUnsigned)
+  const request = { onMain: false, confirmUnsigned: confirmed.confirmUnsigned }
+  const rebase = await needsRestack({ userId, prs: members }, request)
   // Saved before the rebase, which runs later and reads the stack's PRs, so a PR that joins is rebased too.
   await saveMembers(userId, stack, members)
   if (rebase) {
-    await queueRestack(stack.id, false, confirmed.confirmUnsigned)
+    await queueRestack(stack.id, request)
   }
   return true
 }

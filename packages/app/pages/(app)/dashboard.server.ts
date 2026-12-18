@@ -20,11 +20,8 @@ import type { StoredStack } from '../../src/stack.ts'
 export type Props = InferProps<typeof loader>
 
 const PR_IDS = v.pipe(v.array(v.string()), v.minLength(2))
-const REBASE_UPDATE = v.object({
-  stackId: v.string(),
-  prIds: PR_IDS,
-  confirmUnsigned: v.optional(v.string())
-})
+const STACK_UPDATE = v.object({ stackId: v.string(), prIds: PR_IDS })
+const REBASE_UPDATE = v.object({ ...STACK_UPDATE.entries, confirmUnsigned: v.optional(v.string()) })
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login' })
@@ -71,9 +68,7 @@ export const actions = {
     await unlinkStack(stack)
   }),
 
-  updateStack: defineHandler.withValidator({
-    body: v.object({ stackId: v.string(), prIds: PR_IDS })
-  })(async (c, { body }) => {
+  updateStack: defineHandler.withValidator({ body: STACK_UPDATE })(async (c, { body }) => {
     const user = requireAuth(c)
     // A stack unlinked in another tab stays unlinked, instead of being linked again under a new ID.
     await findOwnStack(user.id, body.stackId)

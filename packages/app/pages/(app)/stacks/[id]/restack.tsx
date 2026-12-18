@@ -14,7 +14,8 @@ import {
   PrList,
   PrListSkeleton,
   PrRow,
-  StackRepo
+  StackRepo,
+  UNSIGNED_REBASE
 } from '../../../../src/components/stack.tsx'
 import { needsGithubSignIn } from '../../../../src/github-sign-in.ts'
 import { RESTACK_TIMEOUT_MS } from '../../../../src/restack-status.ts'
@@ -212,12 +213,11 @@ function RestackButton({
         openClassName={className}
         icon={icon}
         label={label}
-        title='Rebase without signing?'
-        confirmLabel='Rebase without signing'
+        title={`${UNSIGNED_REBASE.label}?`}
+        confirmLabel={UNSIGNED_REBASE.label}
         pendingLabel='Starting rebase'
       >
-        The stack author has no signing key in forkstack. Rewritten commits will lose their verified
-        signatures and keep their original authors. This applies only to this rebase.
+        The stack author has no signing key in forkstack. {UNSIGNED_REBASE.warning}
       </ConfirmButton>
     )
   }

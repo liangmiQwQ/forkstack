@@ -10,6 +10,7 @@ import { actions } from '../pages/(app)/dashboard.server.ts'
 import type { Props } from '../pages/(app)/stacks/new.server.ts'
 import NewStackPage from '../pages/(app)/stacks/new.tsx'
 import { UpdateButton } from '../src/components/update-button.tsx'
+import type { RebaseRequest } from '../src/restack.ts'
 import {
   findStackUpdates,
   rebaseAndUpdateStack,
@@ -73,8 +74,8 @@ vi.mock('../src/stack.ts', () => ({
 vi.mock('../src/restack-job.ts', () => ({
   needsRestack: () =>
     world.problem ? Promise.reject(new Error(world.problem)) : Promise.resolve(true),
-  queueRestack: (stackId: string, onMain: boolean, confirmUnsigned?: string) => {
-    world.done.push({ rebased: stackId, onMain, confirmUnsigned })
+  queueRestack: (stackId: string, request: RebaseRequest) => {
+    world.done.push({ rebased: stackId, ...request })
     return Promise.resolve()
   }
 }))
@@ -114,6 +115,15 @@ function branch(number: number, chain: string[], pastHeads: string[] = []): Bran
   } as PullRequest
   const parents = new Map(commits.map((oid, index) => [oid, [chain[index]]]))
   return { pr, layer: { prId: id, ref: pr.headRef, headOid, commits: parents, pastHeads } }
+}
+
+function stackWithNewTopPr() {
+  return [
+    branch(1, ['main', '1a', '1b']),
+    branch(2, ['main', '1a', '2a']),
+    branch(3, ['main', '1a', '2a', '3a']),
+    branch(4, ['main', '1a', '2a', '3a', '4a'])
+  ]
 }
 
 function changes(update: { layers: { pr: PullRequest; change: string }[] }) {
@@ -198,12 +208,7 @@ it.each([
 )
 
 it('rebases the whole stack, including a PR that joins it', async () => {
-  world.branches = [
-    branch(1, ['main', '1a', '1b']),
-    branch(2, ['main', '1a', '2a']),
-    branch(3, ['main', '1a', '2a', '3a']),
-    branch(4, ['main', '1a', '2a', '3a', '4a'])
-  ]
+  world.branches = stackWithNewTopPr()
 
   const update = await findOnlyUpdate()
   expect(changes(update)).toEqual(['#1 kept', '#2 kept', '#3 kept', '#4 added'])
@@ -216,12 +221,7 @@ it('rebases the whole stack, including a PR that joins it', async () => {
 })
 
 it('changes nothing when forkstack cannot rebase the stack', async () => {
-  world.branches = [
-    branch(1, ['main', '1a', '1b']),
-    branch(2, ['main', '1a', '2a']),
-    branch(3, ['main', '1a', '2a', '3a']),
-    branch(4, ['main', '1a', '2a', '3a', '4a'])
-  ]
+  world.branches = stackWithNewTopPr()
   world.problem = 'Add a signing key.'
 
   const update = await findOnlyUpdate()
@@ -233,17 +233,14 @@ it('changes nothing when forkstack cannot rebase the stack', async () => {
 })
 
 it('warns before rebasing a verified PR that joins the stack and sends the confirmation', async () => {
-  world.branches = [
-    branch(1, ['main', '1a', '1b']),
-    branch(2, ['main', '1a', '2a']),
-    branch(3, ['main', '1a', '2a', '3a']),
-    branch(4, ['main', '1a', '2a', '3a', '4a'])
-  ]
+  world.branches = stackWithNewTopPr()
   world.verifiedPr = 'PR_4'
   const update = await findOnlyUpdate()
   const dashboard = renderToStaticMarkup(<UpdateButton update={update} callbackURL='/dashboard' />)
-  expect(dashboard).toContain('Rebase without signing')
-  expect(await renderFindStacks()).toContain('Rebase without signing')
+  for (const html of [dashboard, await renderFindStacks()]) {
+    expect(html).toContain('Rebase without signing')
+    expect(html).toContain('keep their original authors')
+  }
   await submit(world.forms[0])
   expect(world.done.at(-1)).toMatchObject({ rebased: 'stack', confirmUnsigned: expect.any(String) })
 })
@@ -297,12 +294,7 @@ it('does not rebase once the stack changed after the user confirmed', async () =
 })
 
 it('rebases from Find stacks after the user confirms, and opens the rebase page', async () => {
-  world.branches = [
-    branch(1, ['main', '1a', '1b']),
-    branch(2, ['main', '1a', '2a']),
-    branch(3, ['main', '1a', '2a', '3a']),
-    branch(4, ['main', '1a', '2a', '3a', '4a'])
-  ]
+  world.branches = stackWithNewTopPr()
 
   const html = await renderFindStacks()
   expect(html).toContain('<dialog')

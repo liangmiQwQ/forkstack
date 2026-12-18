@@ -60,7 +60,7 @@ export const actions = {
     const user = requireAuth(c)
     const stack = await findRebasableStack(c, user.id, readStackId(c))
 
-    await requestRestack(stack, body.onMain, body.confirmUnsigned)
+    await requestRestack(stack, body)
   })
 }
 

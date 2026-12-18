@@ -3,6 +3,7 @@ import { useForm } from '@void/react'
 import type { ConfirmableUpdate } from '../stack-update.ts'
 import { ConfirmButton } from './confirm-button.tsx'
 import { describeChanges, hasChanges, StackChanges } from './stack-changes.tsx'
+import { UNSIGNED_REBASE } from './stack.tsx'
 
 const UPDATE_KINDS = {
   update: {
@@ -44,7 +45,7 @@ export function UpdateButton({
       icon={icon}
       label='Update'
       title={title}
-      confirmLabel={update.confirmUnsigned ? 'Rebase without signing' : confirmLabel}
+      confirmLabel={update.confirmUnsigned ? UNSIGNED_REBASE.label : confirmLabel}
       pendingLabel={pendingLabel}
       // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- the preview goes below the text, and the React Compiler memoizes it.
       preview={<StackChanges layers={update.layers} />}
@@ -64,7 +65,7 @@ function UpdateText({ update }: { update: ConfirmableUpdate }) {
       The stack keeps its link and comments.
       {update.confirmUnsigned && (
         <strong className='mt-2 block font-medium text-amber-700 dark:text-amber-400'>
-          Rewritten commits will lose their verified signatures. This applies only to this rebase.
+          {UNSIGNED_REBASE.warning}
         </strong>
       )}
     </>

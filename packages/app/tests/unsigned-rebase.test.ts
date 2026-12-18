@@ -1,9 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs'
-
 import type { PullRequest } from '@forkstack/core/discovery'
 import { Hono } from 'hono'
 import type { Handler } from 'hono'
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test'
+import { beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test'
 
 import { actions as settings } from '../pages/(app)/settings/signing.server.ts'
 import { actions } from '../pages/(app)/stacks/[id]/restack.server.ts'
@@ -12,21 +10,15 @@ import type { RestackJob } from '../src/restack-job.ts'
 import { createSigningKey } from '../src/signing-key.ts'
 import { fetchRebaseOptions } from '../src/stack-status.ts'
 import { getStack } from '../src/stack.ts'
+import { sqlite } from './database.ts'
 
-const { db, send, push, github } = await vi.hoisted(async () => {
-  const { default: Database } = await import('better-sqlite3')
-  return {
-    db: new Database(':memory:'),
-    send: vi.fn<(job: RestackJob) => void>(),
-    push: vi.fn<() => void>(),
-    github: { required: false, verified: true, head: 'tip', viewer: 'owner' }
-  }
-})
+const { send, push, github } = vi.hoisted(() => ({
+  send: vi.fn<(job: RestackJob) => void>(),
+  push: vi.fn<() => void>(),
+  github: { required: false, verified: true, head: 'tip', viewer: 'owner' }
+}))
 
-vi.mock('void/db', async () => {
-  const { drizzle } = await import('drizzle-orm/better-sqlite3')
-  return { ...(await import('drizzle-orm')), db: drizzle(db) }
-})
+vi.mock('void/db', () => import('./database.ts'))
 vi.mock('void/env', () => ({ env: { GITHUB_BOT_TOKEN: 'bot', SIGNING_KEY_SECRET: 'test' } }))
 vi.mock('void/auth', () => ({ requireAuth: () => ({ id: github.viewer }) }))
 vi.mock('void/kv', () => ({
@@ -44,7 +36,7 @@ vi.mock(import('../src/github.ts'), async original => ({
   ...(await original()),
   fetchViewerPermission: () => Promise.resolve('WRITE'),
   fetchMaintainerEdits: () => Promise.resolve([{ state: 'OPEN', maintainerCanModify: true }]),
-  fetchRestackState: () =>
+  fetchRestackState: (_token, [bottom, top]) =>
     Promise.resolve({
       repo: 'owner/repo',
       repositoryId: 'repo',
@@ -52,22 +44,22 @@ vi.mock(import('../src/github.ts'), async original => ({
       merged: 1,
       layers: [
         {
-          prId: 'one',
+          prId: bottom,
           ref: 'a',
           headOid: 'parent',
           commits: new Map([['parent', ['base']]]),
           pastHeads: []
         },
         {
-          prId: 'two',
-          ref: 'b',
+          prId: top,
+          ref: top,
           headOid: github.head,
           commits: new Map([[github.head, ['parent']]]),
           pastHeads: []
         }
       ],
       requiresSignatures: github.required,
-      verifiedPrIds: new Set(github.verified ? ['two'] : [])
+      verifiedPrIds: new Set(github.verified ? [top] : [])
     })
 }))
 vi.mock('../src/git.ts', () => ({
@@ -123,26 +115,20 @@ async function afterMerge() {
 }
 
 beforeAll(() => {
-  const dir = new URL('../db/migrations/', import.meta.url)
-  for (const file of readdirSync(dir).toSorted()) {
-    if (file.endsWith('.sql')) {
-      db.exec(readFileSync(new URL(file, dir), 'utf8'))
-    }
-  }
-  db.exec(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+  sqlite.exec(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
     VALUES ('owner', 'Owner', 'a@example.org', 1, 0, 0), ('maintainer', 'Other', 'b@example.org', 1, 0, 0);
-    INSERT INTO stack (id, userId, baseRepo, headRepo, createdAt) VALUES ('stack', 'owner', 'upstream/repo', 'owner/repo', 0);
-    INSERT INTO stack_pr (prId, stackId, position) VALUES ('one', 'stack', 0), ('two', 'stack', 1)`)
+    INSERT INTO stack (id, userId, baseRepo, headRepo, createdAt) VALUES ('stack', 'owner', 'upstream/repo', 'owner/repo', 0)`)
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
   Object.assign(github, { required: false, verified: true, head: 'tip', viewer: 'owner' })
-  db.exec(
-    'DELETE FROM rebase_settings; DELETE FROM signing_key; UPDATE stack SET restackStatus = NULL, restackedMergeId = NULL'
-  )
+  sqlite.exec(`DELETE FROM rebase_settings;
+    DELETE FROM signing_key;
+    UPDATE stack SET restackStatus = NULL, restackedMergeId = NULL;
+    DELETE FROM stack_pr;
+    INSERT INTO stack_pr (prId, stackId, position) VALUES ('one', 'stack', 0), ('two', 'stack', 1)`)
 })
-afterAll(() => db.close())
 
 it('pauses after a merge and lets a maintainer confirm once without changing the owner preference', async () => {
   github.viewer = 'maintainer'
@@ -168,10 +154,23 @@ it('uses the owner preference for automatic and manual rebases and rechecks it i
   expect(push).toHaveBeenCalledOnce()
 })
 
-it('does not extend a confirmation to a new push', async () => {
+it.each([
+  {
+    change: 'a new push',
+    apply: () => {
+      github.head = 'next'
+    }
+  },
+  {
+    change: 'a replacement PR at the same commit',
+    apply: () => {
+      sqlite.exec("UPDATE stack_pr SET prId = 'another' WHERE prId = 'two'")
+    }
+  }
+])('does not extend a confirmation to $change', async ({ apply }) => {
   const { confirmUnsigned } = await preview()
   expect(await post('/stacks/stack/restack', { onMain: true, confirmUnsigned })).toBe(204)
-  github.head = 'next'
+  apply()
   expect(await runJob()).toBe('needs-confirmation')
   expect(await post('/stacks/stack/restack', { onMain: true, confirmUnsigned })).toBe(409)
   expect(push).not.toHaveBeenCalled()
