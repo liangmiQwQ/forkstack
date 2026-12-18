@@ -5,6 +5,7 @@ import { fetchExtrasPr, isRefUpdateRejected, searchMergedPrs } from '../src/extr
 import { updateRefs } from '../src/git.ts'
 
 const HEAD = 'a'.repeat(40)
+const AFTER_MERGE = 'b'.repeat(40)
 
 describe('pull request snapshot query', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -33,7 +34,7 @@ describe('pull request snapshot query', () => {
     )
     vi.stubGlobal('fetch', fetch)
 
-    await expect(fetchExtrasPr('token', 'PR_1', 'feature')).resolves.toBeNull()
+    await expect(fetchExtrasPr('token', 'PR_1', 'feature', true)).resolves.toBeNull()
 
     const payload = fetch.mock.calls[0][1]?.body
     expect(typeof payload).toBe('string')
@@ -66,9 +67,10 @@ describe('conditional ref updates', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('checks the exact tip before deleting a branch', async () => {
-    const ref = 'feature'
-    const afterOid = '0'.repeat(40)
+  it.each([
+    { ref: 'feature', afterOid: '0'.repeat(40) },
+    { ref: 'develop', afterOid: AFTER_MERGE }
+  ])('checks the exact tip of $ref without forcing the update', async ({ ref, afterOid }) => {
     const fetch = vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>(
       () => Promise.resolve(Response.json({ data: { updateRefs: { clientMutationId: null } } }))
     )

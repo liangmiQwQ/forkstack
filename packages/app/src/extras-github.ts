@@ -37,23 +37,34 @@ const FORK_QUERY = /* GraphQL */ `
 `
 
 const PR_QUERY = /* GraphQL */ `
-  query ($id: ID!, $ref: String!) {
+  query ($id: ID!, $ref: String!, $cleanup: Boolean!) {
     node(id: $id) {
       ... on PullRequest {
         merged
+        isCrossRepository
         headRefOid
+        baseRepository {
+          defaultBranchRef {
+            target {
+              oid
+            }
+          }
+        }
         headRepository {
           id
           nameWithOwner
           viewerPermission
           defaultBranchRef {
             name
+            target {
+              oid
+            }
           }
-          pullRequests(baseRefName: $ref, states: OPEN, first: 1) {
+          pullRequests(baseRefName: $ref, states: OPEN, first: 1) @include(if: $cleanup) {
             totalCount
           }
         }
-        headRef {
+        headRef @include(if: $cleanup) {
           name
           target {
             oid
@@ -111,15 +122,19 @@ interface ViewerFork {
 
 export interface ExtrasPrSnapshot {
   merged: boolean
+  isCrossRepository: boolean
   headRefOid: string
+  baseRepository: {
+    defaultBranchRef: { target: { oid: string } | null } | null
+  } | null
   headRepository: {
     id: string
     nameWithOwner: string
     viewerPermission: string | null
-    defaultBranchRef: { name: string } | null
-    pullRequests: { totalCount: number }
+    defaultBranchRef: { name: string; target: { oid: string } | null } | null
+    pullRequests?: { totalCount: number }
   } | null
-  headRef: {
+  headRef?: {
     name: string
     target: { oid: string } | null
     associatedPullRequests: { totalCount: number }
@@ -210,10 +225,12 @@ export async function fetchViewerForks(token: string): Promise<ViewerFork[]> {
 export async function fetchExtrasPr(
   token: string,
   prId: string,
-  headRef: string
+  headRef: string,
+  cleanup: boolean
 ): Promise<ExtrasPrSnapshot | null> {
   const { node } = await createClient(token)<{ node: ExtrasPrSnapshot | null }>(PR_QUERY, {
     id: prId,
+    cleanup,
     ref: headRef
   })
   return node

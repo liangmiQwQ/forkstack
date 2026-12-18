@@ -1,3 +1,4 @@
+import { GraphqlResponseError } from '@octokit/graphql'
 import { RequestError } from '@octokit/request-error'
 import { beforeEach, expect, it, vi } from 'vite-plus/test'
 
@@ -24,6 +25,7 @@ vi.mock(import('../src/extras-github.ts'), async original => ({
 vi.mock('../src/git.ts', () => ({ updateRefs: vi.fn<typeof updateRefs>() }))
 
 const deletion = [{ ref: 'feature', beforeOid: 'tip', afterOid: '0'.repeat(40) }]
+const sync = [{ ref: 'main', beforeOid: 'fork', afterOid: 'upstream' }]
 const headRef = {
   name: 'feature',
   target: { oid: 'tip' },
@@ -35,16 +37,20 @@ const repo = {
   id: 'repo',
   nameWithOwner: 'me/repo',
   viewerPermission: 'WRITE',
-  defaultBranchRef: { name: 'main' },
+  defaultBranchRef: { name: 'main', target: { oid: 'fork' } },
   pullRequests: { totalCount: 0 }
 }
 
 function snapshot() {
   return {
     merged: true,
+    isCrossRepository: true,
     headRef,
     headRefOid: 'tip',
-    headRepository: repo
+    headRepository: repo,
+    baseRepository: {
+      defaultBranchRef: { name: 'trunk', target: { oid: 'upstream' } }
+    }
   }
 }
 
@@ -140,4 +146,96 @@ it('deletes a merged branch in a stack without waiting for a restack', async () 
 
   await processExtrasPr('user', 'PR_1')
   expect(updateRefs).toHaveBeenCalledExactlyOnceWith('token', 'repo', deletion)
+})
+
+async function enableSync() {
+  const [fork] = await listExtrasForks('user')
+  await setExtrasFeature(fork, 'syncDefaultBranch', true)
+  const [both] = await listExtrasForks('user')
+  await recordMergedPr(both, {
+    prId: 'PR_2',
+    headRef: 'feature',
+    headOid: 'tip',
+    mergedAt: new Date()
+  })
+  return both
+}
+
+it('syncs the fork default branch independently of cleanup', async () => {
+  const both = await enableSync()
+  await setExtrasFeature(both, 'deleteMergedBranch', false)
+  await processExtrasPr('user', 'PR_2')
+  expect(fetchExtrasPr).toHaveBeenCalledWith('token', 'PR_2', 'feature', false)
+  expect(updateRefs).toHaveBeenCalledExactlyOnceWith('token', 'repo', sync)
+})
+
+it('rechecks sync before updating the ref', async () => {
+  const both = await enableSync()
+  vi.mocked(fetchExtrasPr).mockImplementationOnce(async () => {
+    await setExtrasFeature(both, 'syncDefaultBranch', false)
+    return snapshot()
+  })
+  await processExtrasPr('user', 'PR_2')
+  expect(updateRefs).toHaveBeenCalledExactlyOnceWith('token', 'repo', deletion)
+})
+
+it('accepts a non-fast-forward rejection without retrying or blocking branch cleanup', async () => {
+  await enableSync()
+  vi.mocked(updateRefs).mockRejectedValueOnce(
+    new GraphqlResponseError(
+      { method: 'POST', url: 'https://api.github.com/graphql', headers: {} },
+      {},
+      {
+        data: null,
+        errors: [
+          {
+            type: 'VALIDATION',
+            message: 'Not a fast-forward update',
+            path: ['updateRefs'],
+            locations: [{ line: 1, column: 1 }],
+            extensions: {}
+          }
+        ]
+      }
+    )
+  )
+  await processExtrasPr('user', 'PR_2')
+  await processExtrasPr('user', 'PR_2')
+  expect(updateRefs).toHaveBeenCalledTimes(2)
+  expect(updateRefs).toHaveBeenNthCalledWith(1, 'token', 'repo', sync)
+  expect(updateRefs).toHaveBeenNthCalledWith(2, 'token', 'repo', deletion)
+})
+
+it.each([
+  ['the fork is current', { baseRepository: { defaultBranchRef: repo.defaultBranchRef } }],
+  ['the PR is within one repository', { isCrossRepository: false }],
+  ['the upstream default branch is missing', { baseRepository: { defaultBranchRef: null } }]
+] as const)('skips sync but still cleans up when %s', async (_name, override) => {
+  await enableSync()
+  vi.mocked(fetchExtrasPr).mockResolvedValueOnce({ ...snapshot(), ...override })
+  await processExtrasPr('user', 'PR_2')
+  expect(updateRefs).toHaveBeenCalledExactlyOnceWith('token', 'repo', deletion)
+  expect((await getExtrasPr('user', 'PR_2'))?.defaultHandledAt).toBeInstanceOf(Date)
+})
+
+it('honors a switch-off between the two writes', async () => {
+  const both = await enableSync()
+  vi.mocked(updateRefs).mockImplementationOnce(async () => {
+    await setExtrasFeature(both, 'deleteMergedBranch', false)
+  })
+  await processExtrasPr('user', 'PR_2')
+  expect(updateRefs).toHaveBeenCalledExactlyOnceWith('token', 'repo', sync)
+})
+
+it('never repeats a successful sync if branch deletion needs a retry', async () => {
+  await enableSync()
+  vi.mocked(updateRefs)
+    .mockImplementationOnce(() => Promise.resolve())
+    .mockRejectedValueOnce(new Error('network error'))
+  await expect(processExtrasPr('user', 'PR_2')).rejects.toThrow('network error')
+  await processExtrasPr('user', 'PR_2')
+  expect(updateRefs).toHaveBeenCalledTimes(3)
+  expect(updateRefs).toHaveBeenNthCalledWith(1, 'token', 'repo', sync)
+  expect(updateRefs).toHaveBeenNthCalledWith(2, 'token', 'repo', deletion)
+  expect(updateRefs).toHaveBeenNthCalledWith(3, 'token', 'repo', deletion)
 })

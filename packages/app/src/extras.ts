@@ -9,7 +9,7 @@ import {
   isUnavailableGrant,
   searchMergedPrs
 } from './extras-github.ts'
-import { mergedBranchDeletion, pendingActions } from './extras-policy.ts'
+import { mergedBranchDeletion, defaultBranchSync, pendingActions } from './extras-policy.ts'
 import {
   getExtrasPr,
   listEnabledExtrasForks,
@@ -19,8 +19,9 @@ import {
   markExtrasHandled,
   recordMergedPr
 } from './extras-settings.ts'
-import type { ExtrasFork } from './extras-settings.ts'
+import type { ExtrasFeature, ExtrasFork, ExtrasPr } from './extras-settings.ts'
 import { updateRefs } from './git.ts'
+import type { RefUpdate } from './git.ts'
 import { canWrite } from './github.ts'
 
 const SCAN_OVERLAP_MS = 24 * 60 * 60 * 1000
@@ -110,7 +111,11 @@ export async function scanExtrasMergedPrs(userId: string): Promise<void> {
 
 export async function processExtrasPr(userId: string, prId: string): Promise<void> {
   const stored = await getExtrasPr(userId, prId)
-  if (!stored?.actions.deleteMergedBranch) {
+  if (!stored) {
+    return
+  }
+  const { actions } = stored
+  if (!actions.deleteMergedBranch && !actions.syncDefaultBranch) {
     return
   }
 
@@ -121,7 +126,7 @@ export async function processExtrasPr(userId: string, prId: string): Promise<voi
 
   let pr: ExtrasPrSnapshot | null
   try {
-    pr = await fetchExtrasPr(token, prId, stored.headRef)
+    pr = await fetchExtrasPr(token, prId, stored.headRef, actions.deleteMergedBranch)
   } catch (error) {
     if (isUnavailableGrant(error)) {
       return
@@ -134,28 +139,53 @@ export async function processExtrasPr(userId: string, prId: string): Promise<voi
 
   const repo = pr.headRepository
   if (!pr.merged || !repo || repo.nameWithOwner.toLowerCase() !== stored.fork.toLowerCase()) {
-    await markExtrasHandled(userId, prId, 'deleteMergedBranch')
+    if (actions.deleteMergedBranch) {
+      await markExtrasHandled(userId, prId, 'deleteMergedBranch')
+    }
+    if (actions.syncDefaultBranch) {
+      await markExtrasHandled(userId, prId, 'syncDefaultBranch')
+    }
     return
   }
   if (!canWrite(repo.viewerPermission)) {
     return
   }
+  if (actions.syncDefaultBranch) {
+    await applyIfPending(token, repo.id, stored, 'syncDefaultBranch', defaultBranchSync(pr))
+  }
+  if (actions.deleteMergedBranch) {
+    await applyIfPending(
+      token,
+      repo.id,
+      stored,
+      'deleteMergedBranch',
+      mergedBranchDeletion(pr, stored)
+    )
+  }
+}
 
-  const update = mergedBranchDeletion(pr, stored)
+async function applyIfPending(
+  token: string,
+  repositoryId: string,
+  { userId, prId }: ExtrasPr,
+  feature: ExtrasFeature,
+  update: RefUpdate | null
+) {
   if (update) {
-    // The user may have disabled cleanup while the GitHub checks ran.
+    // The user may have disabled a tool while the GitHub checks ran.
     const current = await getExtrasPr(userId, prId)
-    if (!current?.actions.deleteMergedBranch) {
+    if (!current?.actions[feature]) {
       return
     }
     try {
-      await updateRefs(token, repo.id, [update])
+      await updateRefs(token, repositoryId, [update])
     } catch (error) {
-      const alreadyGone = error instanceof RequestError && error.status === 404
+      const alreadyGone =
+        feature === 'deleteMergedBranch' && error instanceof RequestError && error.status === 404
       if (!alreadyGone && !isRefUpdateRejected(error)) {
         throw error
       }
     }
   }
-  await markExtrasHandled(userId, prId, 'deleteMergedBranch')
+  await markExtrasHandled(userId, prId, feature)
 }
