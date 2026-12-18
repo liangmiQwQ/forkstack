@@ -24,35 +24,44 @@ const REBASE_UPDATE = v.object({ ...STACK_UPDATE.entries, confirmUnsigned: v.opt
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login' })
-  const tokenPromise = getGithubToken(c, user.id)
   const [saved, cachedPrs] = await Promise.all([listStacks(user.id), readCachedSavedPrs(user.id)])
+  const active = saved.filter(stack => !stack.archivedAt).map(stackSummary)
+  const archived = saved
+    .filter(stack => stack.archivedAt)
+    .toSorted(byArchivedAtDesc)
+    .map(stackSummary)
 
   return {
     // The page builds its stacks from these database rows, so they are right on the first render and right after each action.
     // Stacks stay newest first, and the history lists the latest archived first.
-    saved: saved.toSorted(byArchivedAtDesc).map(stack => ({
-      id: stack.id,
-      prIds: stack.prs.map(pr => pr.id),
-      archivedAt: stack.archivedAt?.toISOString() ?? null
-    })),
+    active,
+    archived,
     // Read on the server, so the history renders open or closed without a flash.
     historyOpen: getCookie(c, HISTORY_COOKIE) === 'open',
     // PRs from the last visit fill the first screen while GitHub answers.
     cachedPrs,
     prs: defer(async () => {
-      const prs = await withGithubSignIn(
-        fetchPrs(
-          await tokenPromise,
-          saved.flatMap(stack => stack.prs.map(pr => pr.id))
-        )
-      )
+      if (active.length === 0) {
+        return []
+      }
+      const token = await getGithubToken(c, user.id)
+      const ids = active.flatMap(stack => stack.prIds)
+      const prs = await withGithubSignIn(fetchPrs(token, ids))
       await cacheSavedPrs(user.id, prs)
       return prs
     })
   }
 })
 
-// Active stacks share a time of 0, and the sort is stable, so they keep their order.
+function stackSummary(stack: StoredStack) {
+  return {
+    id: stack.id,
+    repo: stack.repo,
+    prIds: stack.prs.map(pr => pr.id),
+    archivedAt: stack.archivedAt?.toISOString() ?? null
+  }
+}
+
 function byArchivedAtDesc(a: StoredStack, b: StoredStack) {
   return (b.archivedAt?.getTime() ?? 0) - (a.archivedAt?.getTime() ?? 0)
 }

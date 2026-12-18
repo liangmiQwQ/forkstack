@@ -44,10 +44,11 @@ function StackView({
   prCount,
   owner,
   signedIn,
-  archivedAt,
+  archivedAt: savedArchiveDate,
   github
 }: ViewProps & { github?: GitHubData }) {
   const prs = github?.prs
+  const archivedAt = savedArchiveDate ?? github?.archivedAt
   const baseRef = prs?.[0]?.baseRef
 
   return (
