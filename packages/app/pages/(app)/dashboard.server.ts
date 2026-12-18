@@ -10,7 +10,6 @@ import { withGithubSignIn } from '../../src/github-sign-in.ts'
 import { fetchPrs } from '../../src/github.ts'
 import { HISTORY_COOKIE } from '../../src/history-cookie.ts'
 import { findOwnStack } from '../../src/own-stack.ts'
-import { deletionDate } from '../../src/stack-archive.ts'
 import { cacheSavedPrs, readCachedSavedPrs } from '../../src/stack-cache.ts'
 import { linkStack, unlinkPrs, unlinkStack } from '../../src/stack-link.ts'
 import { rebaseAndUpdateStack } from '../../src/stack-update.ts'
@@ -34,7 +33,7 @@ export const loader = defineHandler(async c => {
     saved: saved.toSorted(byArchivedAtDesc).map(stack => ({
       id: stack.id,
       prIds: stack.prs.map(pr => pr.id),
-      deletesAt: deletionDate(stack)
+      archivedAt: stack.archivedAt?.toISOString() ?? null
     })),
     // Read on the server, so the history renders open or closed without a flash.
     historyOpen: getCookie(c, HISTORY_COOKIE) === 'open',

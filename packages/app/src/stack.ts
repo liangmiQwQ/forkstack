@@ -1,6 +1,6 @@
 import type { PullRequest } from '@forkstack/core/discovery'
 import { stackPrTable, stackTable } from '@schema'
-import { and, asc, db, desc, eq, inArray, isNull, lte } from 'void/db'
+import { and, asc, db, desc, eq, inArray, isNull } from 'void/db'
 import type { SQL } from 'void/db'
 
 export interface StoredStack {
@@ -28,10 +28,6 @@ export function listStacks(userId: string): Promise<StoredStack[]> {
 export async function getStack(id: string): Promise<StoredStack | null> {
   const stacks = await queryStacks(eq(stackTable.id, id))
   return stacks.at(0) ?? null
-}
-
-export function listArchivedBefore(date: Date): Promise<StoredStack[]> {
-  return queryStacks(lte(stackTable.archivedAt, date))
 }
 
 export async function findStackId(prId: string): Promise<string | null> {
@@ -82,7 +78,7 @@ export async function deleteStack(id: string): Promise<void> {
   await db.delete(stackTable).where(eq(stackTable.id, id))
 }
 
-// Only the first call sets the time, so the deletion date shown on the stack stays the same.
+// Repeated merge checks must not change the stack's date or position in History.
 export async function archiveStack(id: string): Promise<void> {
   await db
     .update(stackTable)

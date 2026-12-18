@@ -44,7 +44,7 @@ function StackView({
   prCount,
   owner,
   signedIn,
-  deletesAt,
+  archivedAt,
   github
 }: ViewProps & { github?: GitHubData }) {
   const prs = github?.prs
@@ -53,9 +53,9 @@ function StackView({
   return (
     <div className='flex flex-col gap-6'>
       <StackHeader signedIn={signedIn} repo={repo}>
-        {deletesAt ? (
-          <ArchivedNotice deletesAt={deletesAt} />
-        ) : github ? (
+        {archivedAt ? (
+          <ArchivedNotice archivedAt={archivedAt} />
+        ) : github?.notice ? (
           <StackState
             stackId={stackId}
             notice={github.notice}

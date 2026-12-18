@@ -27,7 +27,7 @@ const NO_FRESH_PRS: PullRequest[] = []
 // Archived stacks are left out of the counts and the empty state, since they need nothing from the user.
 export default function DashboardPage({ saved, historyOpen, cachedPrs, prs }: Props) {
   const updates = useStackUpdates(saved)
-  const active = saved.filter(stack => !stack.deletesAt)
+  const active = saved.filter(stack => !stack.archivedAt)
   const prCount = active.reduce((count, stack) => count + stack.prIds.length, 0)
 
   return (
@@ -143,12 +143,12 @@ function FreshStackList({
   return <StackList {...props} freshPrs={use(prs)} />
 }
 
-// Stacks whose PRs all merged move to the history, until forkstack deletes them. It starts closed, so it stays out of the way, and then remembers the user's choice.
+// History starts closed and remembers the user's choice.
 function StackList({
   historyOpen,
   ...props
 }: StackSources & { saved: SavedStack[]; historyOpen: boolean }) {
-  const archived = props.saved.filter(stack => stack.deletesAt).length
+  const archived = props.saved.filter(stack => stack.archivedAt).length
 
   return (
     <>
@@ -178,7 +178,7 @@ function StackCards({
   archived,
   ...sources
 }: StackSources & { saved: SavedStack[]; archived: boolean }) {
-  const stacks = saved.filter(stack => Boolean(stack.deletesAt) === archived)
+  const stacks = saved.filter(stack => Boolean(stack.archivedAt) === archived)
 
   return (
     <ul className='flex flex-col gap-4'>
@@ -206,8 +206,8 @@ function StackCard({ stack, cachedPrs, freshPrs, updates }: StackSources & { sta
           <span className='text-sm'>Pull requests not found</span>
         )}
         <div className='flex items-center gap-3'>
-          {stack.deletesAt ? (
-            <ArchivedNotice deletesAt={stack.deletesAt} />
+          {stack.archivedAt ? (
+            <ArchivedNotice archivedAt={stack.archivedAt} />
           ) : (
             <>
               <span className='text-xs text-neutral-500'>{prs.length} pull requests</span>
@@ -218,7 +218,7 @@ function StackCard({ stack, cachedPrs, freshPrs, updates }: StackSources & { sta
             <span className='i-lucide-panel-top-open' />
             View
           </Link>
-          {stack.deletesAt ? (
+          {stack.archivedAt ? (
             <DeleteButton stackId={stack.id} />
           ) : (
             <UnlinkButton stackId={stack.id} />
@@ -229,7 +229,7 @@ function StackCard({ stack, cachedPrs, freshPrs, updates }: StackSources & { sta
         <PrList baseRef={prs[0]?.baseRef ?? ''}>
           {prs.toReversed().map(pr => (
             // A stack needs two PRs, so its PRs can only be removed while it has more. An archived stack is finished, so it keeps them all.
-            <RemovablePrRow key={pr.id} pr={pr} removable={prs.length > 2 && !stack.deletesAt} />
+            <RemovablePrRow key={pr.id} pr={pr} removable={prs.length > 2 && !stack.archivedAt} />
           ))}
         </PrList>
       </div>
@@ -286,12 +286,12 @@ function DeleteButton({ stackId }: { stackId: string }) {
       icon='i-lucide-trash-2'
       label='Delete this stack'
       iconOnly
-      title='Delete this stack now?'
+      title='Delete this stack?'
       confirmLabel='Delete stack'
       pendingLabel='Deleting'
     >
-      forkstack forgets this stack now instead of on the date shown. The pull requests and the
-      comments on them stay as they are.
+      This removes the stack from History and breaks any links you shared. The pull requests and
+      their comments stay on GitHub.
     </ConfirmButton>
   )
 }
