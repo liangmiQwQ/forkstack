@@ -1,5 +1,6 @@
 import { Link } from '@void/react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 
 import { MergeExample, ReviewExample, StackDiagram } from '../src/components/stack-example.tsx'
 import { GitHubIcon } from '../src/icons/github.tsx'
@@ -13,21 +14,32 @@ export default function IndexPage() {
       <Header />
       <main>
         <Hero />
-        <div className='mx-auto max-w-6xl px-5 sm:px-8'>
-          <ReviewSection />
-          <MergeSection />
-          <SetupSection />
-        </div>
+        <ReviewSection />
+        <MergeSection />
+        <SetupSection />
       </main>
       <Footer />
     </>
   )
 }
 
+function subscribeToScroll(onScroll: () => void) {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  return () => window.removeEventListener('scroll', onScroll)
+}
+
 function Header() {
+  const scrolled = useSyncExternalStore(
+    subscribeToScroll,
+    () => window.scrollY > 0,
+    () => false
+  )
+
   return (
-    <header className='border-b border-neutral-500/15'>
-      <nav className='mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 text-sm font-medium sm:gap-7 sm:px-8'>
+    <header
+      className={`sticky top-0 z-10 h-16 border-b bg-white dark:bg-neutral-950 ${scrolled ? 'border-neutral-500/15' : 'border-transparent'}`}
+    >
+      <nav className='mx-auto flex h-full max-w-6xl items-center gap-4 px-5 text-sm font-medium sm:gap-7 sm:px-8'>
         <Link
           href='/'
           className='mr-auto flex items-center gap-2 text-lg font-semibold tracking-tight'
@@ -61,17 +73,17 @@ function Header() {
 
 function Hero() {
   return (
-    <section className='pt-14 pb-16 sm:pt-[clamp(3rem,8vh,5.5rem)] sm:pb-24'>
+    <section className='flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-4 sm:pb-8'>
       <div className='mx-auto flex max-w-4xl flex-col items-center px-5 text-center'>
-        <h1 className='text-[clamp(1.875rem,9vw,4.75rem)] leading-[1.04] font-semibold tracking-[-0.042em] text-balance'>
+        <h1 className='text-[clamp(1.875rem,9vmin,4.75rem)] leading-[1.04] font-semibold tracking-[-0.042em] text-balance'>
           Stacked pull requests
           <br /> from your fork.
         </h1>
-        <p className='mt-5 max-w-[36rem] text-base leading-relaxed text-balance text-neutral-600 sm:text-lg dark:text-neutral-400'>
+        <p className='mt-5 max-w-[36rem] text-base leading-relaxed text-balance text-neutral-600 max-[23rem]:text-sm sm:text-lg dark:text-neutral-400'>
           Turn a stack of branches into linked GitHub PRs. Each PR gets its own diff, and forkstack
           rebases the rest after every merge.
         </p>
-        <div className='mt-7 flex gap-2 sm:gap-3'>
+        <div className='mt-7 flex gap-2 max-[23rem]:mt-4 sm:gap-3'>
           <Link href='/login' className='btn-solid py-3 sm:px-5 sm:text-base'>
             Get started
             <span className='i-lucide-arrow-right' />
@@ -87,8 +99,16 @@ function Hero() {
   )
 }
 
-const SECTION =
-  'grid items-center gap-9 border-t border-neutral-500/20 py-16 md:grid-cols-2 md:gap-12 lg:gap-24 lg:py-24'
+function FeatureSection({ children }: { children: ReactNode }) {
+  return (
+    <section className='border-t border-neutral-500/15'>
+      <div className='mx-auto grid max-w-6xl items-center gap-9 px-5 py-16 sm:px-8 md:grid-cols-2 md:gap-12 lg:gap-24 lg:py-24'>
+        {children}
+      </div>
+    </section>
+  )
+}
+
 const HEADING =
   'text-[2rem] leading-[1.12] font-semibold tracking-[-0.035em] text-balance lg:text-[2.5rem]'
 const DESCRIPTION =
@@ -98,7 +118,7 @@ const GUIDE_LINK =
 
 function ReviewSection() {
   return (
-    <section className={SECTION}>
+    <FeatureSection>
       <div>
         <h2 className={HEADING}>Review one PR at a time.</h2>
         <p className={DESCRIPTION}>
@@ -112,13 +132,13 @@ function ReviewSection() {
         </Link>
       </div>
       <ReviewExample />
-    </section>
+    </FeatureSection>
   )
 }
 
 function MergeSection() {
   return (
-    <section className={SECTION}>
+    <FeatureSection>
       <div className='md:order-last'>
         <h2 className={HEADING}>Merge from the bottom.</h2>
         <p className={DESCRIPTION}>
@@ -136,13 +156,13 @@ function MergeSection() {
         </Link>
       </div>
       <MergeExample />
-    </section>
+    </FeatureSection>
   )
 }
 
 function SetupSection() {
   return (
-    <section className={SECTION}>
+    <FeatureSection>
       <div>
         <h2 className={HEADING}>Start your first stack.</h2>
         <p className={DESCRIPTION}>
@@ -165,7 +185,7 @@ function SetupSection() {
         <Command label='Sign in once' command='gh forkstack login' />
         <Command label='Submit your stack' command='gh forkstack submit' />
       </div>
-    </section>
+    </FeatureSection>
   )
 }
 
