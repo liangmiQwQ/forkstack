@@ -1,3 +1,4 @@
+import { isNotNull } from 'drizzle-orm'
 import { index, integer, primaryKey, sqliteTable, text } from 'void/schema-d1'
 
 import { userTable } from '../.void/better-auth-schema.ts'
@@ -17,13 +18,21 @@ export const stackTable = sqliteTable(
     restackStatus: text('restackStatus', { mode: 'json' }).$type<RestackStatus>(),
     // The highest merged PR that already started a rebase by itself, so each merge does it only once.
     restackedMergeId: text('restackedMergeId'),
-    // Set once every PR has merged. The public stack stays in History until its owner deletes it.
+    // The ordered PR summaries keep completed stacks searchable without a GitHub round trip.
+    mergedPrs: text('mergedPrs', { mode: 'json' }).$type<
+      { number: number; title: string; url: string }[]
+    >(),
     archivedAt: integer('archivedAt', { mode: 'timestamp_ms' }),
     createdAt: integer('createdAt', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
   },
-  table => [index('stack_userId_idx').on(table.userId)]
+  table => [
+    index('stack_userId_idx').on(table.userId),
+    index('stack_user_archive_idx')
+      .on(table.userId, table.archivedAt, table.id)
+      .where(isNotNull(table.archivedAt))
+  ]
 )
 
 export const stackPrTable = sqliteTable(

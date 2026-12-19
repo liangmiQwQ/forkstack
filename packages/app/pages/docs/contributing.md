@@ -109,7 +109,9 @@ When a branch conflicts, resolve the conflicts, `git add` them, and run `forksta
 
 You don't need to rebase after a merge. When the bottom PR merges, forkstack rebases the rest on GitHub. You can also rebase from the [dashboard](/dashboard). Merged PRs stay in the stack, so its page and the comment on each PR keep showing the whole stack.
 
-Once every PR has merged, the comments lose their action buttons and the stack moves to **History** on your dashboard. Choose **View** to open the public stack page and share its URL. The link stays the same and has no expiration date. Deleting the stack from History breaks the link and leaves the PRs and their comments on GitHub.
+Once every PR has merged, the comments lose their action buttons and the stack moves from your dashboard to [History](/dashboard/history). You can browse by month or search by repository, PR title or number. A match on any PR shows the entire stack.
+
+Choose **View** to open the public stack page. The original link stays the same and has no expiration date.
 
 After forkstack rebases on GitHub, your local branches are behind. Bring them up to date:
 

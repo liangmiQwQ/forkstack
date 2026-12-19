@@ -9,10 +9,7 @@ export async function syncStack(stackId: string, prs: PullRequest[]): Promise<Da
   await restackIfMerged(stackId, prs)
   const synced = await syncMarkers(stackId, prs)
   if (synced && prs.length > 0 && prs.every(pr => pr.state === 'MERGED')) {
-    return archiveStack(
-      stackId,
-      prs.map(pr => pr.id)
-    )
+    return archiveStack(stackId, prs)
   }
   return null
 }
