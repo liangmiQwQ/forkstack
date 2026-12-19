@@ -16,8 +16,6 @@ Sign in at [forkstack.dev](https://forkstack.dev/login) and read [Getting starte
 - **[Contributing](https://forkstack.dev/docs/contributing)**: build a stack in your fork and open it upstream.
 - **[For maintainers](https://forkstack.dev/docs/maintainers)**: review, merge and rebase a stack of PRs from a fork.
 
-Check that `forkstack submit --help` lists `--dry-run` before using it. Older versions can ignore the flag and push. Run `forkstack submit --dry-run` to preview the branches and PRs, then `forkstack submit --edit` to write all new PRs in one editor session.
-
 If you work with a coding agent, install the [stacked-prs skill](./skills/stacked-prs/SKILL.md) so it knows when to split work into a stack and which commands to run.
 
 ```sh
