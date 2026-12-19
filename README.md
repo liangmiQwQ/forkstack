@@ -24,7 +24,7 @@ npx skills add liangmiQwQ/forkstack
 
 ## Features
 
-- **Visible order.** The comment on each PR lists the stack with the top PR first. The linked stack page shows each PR's status, checks and reviews.
+- **Visible order.** Every PR in the stack gets a comment listing the stack bottom to top, with the live state, checks and review of each PR.
 - **Review one PR at a time.** The comment links to a diff with only the changes that PR adds, instead of GitHub's diff, which also holds every PR below it.
 - **Restack after merges.** When the bottom PR merges, forkstack rebases the rest of the stack onto `main` on GitHub, so the next PR is ready to merge.
 - **Just git.** A stack is branches built on top of each other. `forkstack submit` pushes them to your fork, opens the upstream PRs and links them.

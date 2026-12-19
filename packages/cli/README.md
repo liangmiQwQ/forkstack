@@ -2,7 +2,7 @@
 
 The CLI of [forkstack](https://forkstack.dev), for stacked pull requests from a fork to its upstream repository.
 
-Sign in to the [GitHub CLI](https://cli.github.com) with `gh auth login`. After installing forkstack, run `forkstack login` and authorize it with the same GitHub account. Over SSH, open the printed link on any device. In CI, set `FORKSTACK_TOKEN` instead.
+It needs the [GitHub CLI](https://cli.github.com). Sign in with `gh auth login`, then run `forkstack login` once. It opens, and prints, a link where you sign in on [forkstack.dev](https://forkstack.dev) with the same GitHub account, and the CLI saves a forkstack token for its calls to forkstack. Over SSH, open the link on any device. In CI, set `FORKSTACK_TOKEN` instead.
 
 ```bash
 npm install -g forkstack
@@ -32,7 +32,7 @@ Your fork is the `origin` remote, and the upstream repository is the `upstream` 
 
 ## Submit a stack
 
-With forkstack 0.6.0 or later, run `forkstack submit --dry-run` to preview the branches and PRs before pushing. Use the same options you plan to submit with, such as `--draft` or `--exclude <branch>`.
+Run `forkstack submit --dry-run` to check the destination, branch order, new and existing PRs, and stack link before pushing. Use the same options you plan to submit with, such as `--draft` or `--exclude <branch>`.
 
 Run `forkstack submit --edit` to write all new PRs in one editor session. For scripts and agents, `forkstack submit --body-file prs.md` reads the same [Markdown format](https://forkstack.dev/docs/contributing#write-pr-descriptions). Use `-` to read from standard input.
 

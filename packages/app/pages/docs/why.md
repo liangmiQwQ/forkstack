@@ -40,7 +40,7 @@ Without a CLI, the agent also works out the rebase and push commands from scratc
 
 Rebasing only fixes your side, too. Upstream still sees PRs that all target `main`, with nothing telling reviewers the order, and each diff full of changes from the PRs below it. forkstack shows the stack on every PR and gives each PR a diff of its own changes.
 
-The comment on each PR also guides AI agents. A reviewing agent learns which commits belong to that PR, and a coding agent learns which branch each change goes to. The [stacked-prs skill](/docs/contributing#recommended-agent-skills) helps agents write a description for each PR.
+The comment on each PR also guides AI agents. A reviewing agent learns which commits belong to that PR, and a coding agent learns which branch each change goes to. The [stacked-prs skill](/docs/contributing#recommended-agent-skills) shows agents how to describe each layer and submit the stack.
 
 ## Nothing to install upstream
 

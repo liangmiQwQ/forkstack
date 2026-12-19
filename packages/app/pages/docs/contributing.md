@@ -45,8 +45,6 @@ npx skills add liangmiQwQ/forkstack
 
 forkstack finds the stack from git history. Create each branch on top of the previous one, then preview the stack from any of its branches.
 
-Previews require forkstack 0.6.0 or later. Earlier versions can push even with `--dry-run`.
-
 ```sh
 git switch -c refactor-parser main
 # commit the first step
