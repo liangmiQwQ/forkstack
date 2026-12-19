@@ -212,7 +212,7 @@ function Footer() {
       <div className='mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-4 px-5 py-8 text-sm text-neutral-600 sm:px-8 dark:text-neutral-400'>
         <span className='mr-auto flex w-full items-center gap-2 sm:w-auto'>
           <span className='i-lucide-layers text-base' />
-          MIT License © Liang Mi and contributors
+          MIT License © Liang and contributors
         </span>
         <Link href='/docs/why' className='hover:underline'>
           Why forkstack
