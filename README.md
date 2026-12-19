@@ -52,4 +52,4 @@ If you find forkstack useful, please consider [sponsoring me](https://github.com
 
 ## License
 
-[MIT](./LICENSE) License © [Liang Mi](https://github.com/liangmiQwQ) and contributors.
+[MIT](./LICENSE) License © [Liang](https://github.com/liangmiQwQ) and contributors.
