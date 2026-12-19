@@ -43,8 +43,6 @@ npx skills add liangmiQwQ/forkstack
 
 ## Build a stack
 
-If you already have forkstack installed, check `forkstack submit --help` first. **Upgrade before previewing if `--dry-run` is missing.** Older versions can ignore the flag and push.
-
 forkstack finds the stack from git history. Create each branch on top of the previous one, then preview the stack from any of its branches.
 
 ```sh
