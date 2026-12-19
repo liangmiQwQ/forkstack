@@ -23,4 +23,12 @@ CREATE TABLE `extras_pr` (
 	FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-ALTER TABLE `stack` ADD `restackHeads` text;
+CREATE TABLE `rebase_settings` (
+	`userId` text PRIMARY KEY NOT NULL,
+	`allowUnsignedRebases` integer DEFAULT false NOT NULL,
+	FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+ALTER TABLE `stack` ADD `mergedPrs` text;
+--> statement-breakpoint
+CREATE INDEX `stack_user_archive_idx` ON `stack` (`userId`,`archivedAt`,`id`) WHERE "stack"."archivedAt" is not null;
