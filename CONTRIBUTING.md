@@ -1,31 +1,65 @@
-# Contributing to forkstack
+# Contributing Guide
 
-To open stacked PRs in another project, see [Contributing with forkstack](https://forkstack.dev/docs/contributing).
+Thank you! We are so excited that you are interested in our project and would like to contribute. Before starting your contribution, please take a moment to read the following tips to save time.
 
-## Before you start
+## Before Contributing
 
-Search existing issues and pull requests for related work. For a bug, include steps to reproduce it, what you expected and what happened. For a new feature, open an issue or discussion before you start implementing it.
+Before opening an issue or submitting a pull request, please make sure your problem description is clear and includes necessary steps to reproduce, expected behavior, and actual results.
 
-## Local setup
+Please check existing issues and pull requests to avoid duplicates. Use the search function to see if similar topics have been discussed before.
 
-Install the [Node.js](https://nodejs.org/) version in [`.node-version`](./.node-version) and [pnpm](https://pnpm.io/). Run `pnpm install` from the repository root to install dependencies and Git hooks.
+For new feature proposals, please open an Issue or start a Discussion first to gather feedback from maintainers and the community before implementing.
 
-If you use [Vite+](https://viteplus.dev/) globally, you can also use `vp install` and `vp run <script>`.
+## Setup Project
 
-## Open a pull request
+This project uses [Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/). Install the Node.js version in `.node-version`, enable pnpm with `corepack enable`, then install dependencies and Git hooks by running:
 
-Keep each PR focused on one change. We usually squash and merge, so use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) for the title, such as `fix(cli): keep unpushed commits during sync`.
+```bash
+pnpm install
+```
 
-Add tests for new behavior, update the relevant docs and run the same checks as CI.
+You can run formatting and linting checks, build the project and run tests with:
 
-```sh
+```bash
 pnpm run check
 pnpm run build
 pnpm run test
 ```
 
-## Follow up
+If you have [Vite+](https://viteplus.dev/) installed globally, `vp install` and `vp run <script>` work as well.
 
-If reviewers request changes, mark the PR as a draft, push updates to the same branch and mark it ready for review again.
+## Creating Pull Request
 
-If you haven't received a review after two weeks, mention `@liangmiQwQ` on the PR or email [github@liangmi.dev](mailto:github@liangmi.dev).
+We will review your PR and ensure CI passes (if available)
+
+Before submitting your pull request:
+
+1. Ensure all tests pass
+2. Verify code meets linting standards
+3. Update documentation if necessary
+4. Add tests for new functionality
+
+We typically use squash and merge to keep the commit history clean. Please ensure your PR contains logically grouped changes.
+
+Your PR title should follow [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/), for example:
+
+- `feat: add user authentication`
+- `fix: resolve memory leak in data processor`
+- `docs: update API documentation`
+
+If your PR hasn't been reviewed within two weeks, please:
+
+- Mention relevant maintainers using `@liangmiQwQ`
+- Or contact us at `github@liangmi.dev`
+
+## Possible Follow-up Actions
+
+If reviewers request changes:
+
+1. Convert your PR to a draft: This indicates it's not ready for review
+2. Make the requested changes
+3. Convert back to "Ready for Review" when done
+
+You can push additional commits to your existing branch - there's no need to create a new pull request. We'll see your updates automatically.
+
+Thank you for contributing! 🎉

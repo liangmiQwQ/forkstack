@@ -1,34 +1,49 @@
 ---
 title: Why forkstack
-description: How forkstack lets you split a change into smaller PRs when your branches live in a fork.
+description: Why contributors working from a fork need their own way to stack pull requests.
 ---
 
 # Why forkstack
 
 ## Large PRs are hard to review
 
-Suppose you're adding plugins to a parser. The first step is to separate tokenization from parsing. Reviewers agree on the refactor but want to discuss the plugin API.
+A large change in one PR is slow to review. Reviewers have to hold every part of it in their head at once, a small question blocks the whole change, and the PR goes stale while `main` moves on.
 
-With both changes in one PR, the refactor has to wait. With a stack, reviewers can merge the refactor on its own and still see how the next PR uses it.
+A stack splits the change into steps, such as a refactor and then the feature that uses it. Each step is its own PR, so reviewers read one idea at a time, and the bottom steps can merge while the top ones are still being discussed.
 
 ## GitHub's stacks stop at the fork
 
-[GitHub's native stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) let the plugin PR target the refactor branch when both branches live upstream.
+[GitHub's stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) need every branch in the same repository, since each PR targets the branch below it. That works for maintainers, who can push to the upstream repository.
 
-If both branches live in your fork, the upstream PRs target `main`. GitHub shows the refactor again in the plugin diff, and merging the plugin PR first would bring in both changes.
+Most open source contributors can't. Their branches live in a fork, and a PR from a fork can only target a branch of the upstream repository. Without forkstack, they're left with:
+
+- **One large PR**, with all the review problems above.
+- **One PR at a time**, waiting for each step to merge before opening the next. The contributor is blocked, and reviewers never see where the change is going.
+- **Separate PRs that all target `main`**. Each PR's diff also contains every PR below it, nothing tells reviewers the order, and after each merge the contributor rebases and force-pushes the rest by hand.
 
 ## What forkstack adds
 
-`forkstack submit` opens the PRs together. A comment on each PR shows the order and links to a diff against the branch below it. Reviewers can read just the plugin code while the refactor is still open.
+forkstack keeps the last approach, where every PR targets `main`, and fixes what's missing:
 
-When the refactor merges, forkstack automatically rebases the plugin branch onto the updated `main`. This works even if the maintainer squashes the refactor into a single commit.
+- **The order is visible.** The comment on each PR lists the stack with the top PR first. The linked stack page shows each PR's status, checks and reviews.
+- **Each PR reviews on its own.** The comment links to a diff with only the changes that PR adds.
+- **Merges don't need cleanup.** After the bottom PR merges, forkstack rebases the rest of the stack onto `main`, so the next PR is ready to merge.
+- **Contributors keep using git.** The stack is just branches built on top of each other. `forkstack submit` pushes them, opens the PRs and links them.
 
 ## Why not just let your agent restack everything?
 
-A coding agent can rebase your local branches. forkstack watches for merges on GitHub and updates your fork even when your machine is offline. Run `forkstack sync` to bring those changes back to your local branches.
+Sure, an agent can rebase your branches and force-push them once. But keeping a stack in shape until the last PR merges takes more than that.
 
-The PR comment also tells agents which commits to review and which branch to update. The [stacked-prs skill](/docs/contributing#recommended-agent-skills) helps an agent build and submit the stack.
+Merges don't wait for your agent. Each time the bottom PR merges, the rest of the stack needs a rebase, and an agent only acts when you ask, so you end up watching upstream and prompting it after every merge. forkstack restacks on GitHub as soon as the merge lands, even when your machine is off.
+
+Without a CLI, the agent also works out the rebase and push commands from scratch on each run, and one wrong `--onto` or force-push can drop commits. `forkstack submit` and `forkstack sync` run the same steps every time, so the agent only has to call them.
+
+Rebasing only fixes your side, too. Upstream still sees PRs that all target `main`, with nothing telling reviewers the order, and each diff full of changes from the PRs below it. forkstack shows the stack on every PR and gives each PR a diff of its own changes.
+
+The comment on each PR also guides AI agents. A reviewing agent learns which commits belong to that PR, and a coding agent learns which branch each change goes to. The [stacked-prs skill](/docs/contributing#recommended-agent-skills) helps agents write a description for each PR.
 
 ## Nothing to install upstream
 
-Only the [contributor](/docs/contributing) sets up forkstack. [Maintainers](/docs/maintainers) review and merge on GitHub without granting forkstack write access to the upstream repository.
+forkstack doesn't need write access or any setup in the upstream repository. Maintainers review on GitHub as they always do, and can rebase a stack from its page when the PRs allow edits by maintainers. Merging has an order, which the [maintainers guide](/docs/maintainers) covers: the bottom PR first, with any merge method. Only the contributor sets it up, on their own fork.
+
+If you can push branches to the upstream repository, you don't need forkstack. Use GitHub's own stacked PRs with `gh stack` instead.

@@ -1,30 +1,34 @@
 ---
 title: Getting started
-description: How to submit, review and merge stacked pull requests from a GitHub fork.
+description: How stacked pull requests from a fork work, for maintainers, reviewers and contributors.
 ---
 
 # Getting started
 
-A stack is a series of pull requests where each PR builds on the one below it. For example, you might refactor a parser, add plugin support, then document the new API. Reviewers can merge the refactor while you're still discussing the API.
+A stack is a chain of pull requests where each one builds on the one below it. A large change is split into steps, such as a refactor and then the feature that uses it, and each step is reviewed and merged on its own, bottom to top.
+
+[GitHub's stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) need every branch in the same repository. forkstack brings stacks to contributors whose branches live in a fork.
 
 ## Why a stack from a fork looks different
 
-[GitHub's native stacks](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) require all branches to live in the same repository. When your branches live in a fork, each upstream PR targets the same base branch, usually `main`. GitHub compares each branch with `main`, so its diff includes the changes below it.
+A PR from a fork can only target a branch of the upstream repository, such as `main`. It can't target the contributor's branch below it, since that branch lives in the fork. So every PR in the stack targets `main`, and GitHub's diff of a PR also contains the changes of every PR below it.
 
-| PR            | GitHub's diff              | Review diff |
-| ------------- | -------------------------- | ----------- |
-| #186 (top)    | Refactor, plugins and docs | Docs        |
-| #185          | Refactor and plugins       | Plugins     |
-| #184 (bottom) | Refactor                   | Refactor    |
+For a stack of three PRs:
+
+| PR         | Its own change | GitHub's diff shows |
+| ---------- | -------------- | ------------------- |
+| #1, bottom | A              | A                   |
+| #2         | B              | A + B               |
+| #3, top    | C              | A + B + C           |
 
 ## For reviewers and maintainers
 
-Open **Review diff** in the forkstack comment to see just that PR's changes. You can review and merge on GitHub without installing anything.
+You don't need to install anything. The comment on each PR lists the stack and links to a diff of only that PR's changes. The stack page shows the live state, checks and review of each PR.
 
-[Merge from the bottom](/docs/maintainers#merge-from-the-bottom), starting with #184. Wait for forkstack to rebase the remaining branches before merging #185.
+Use that diff when you review, and leave comments about a lower PR on that PR. Merge from the bottom, one PR at a time, and wait for forkstack to rebase the rest onto `main` before merging the next. When the PRs allow edits by maintainers, you can also rebase the stack from its page. The [maintainers guide](/docs/maintainers) has the full steps, including which merge methods work and what breaks a stack.
 
 ## For contributors
 
-[Build a stack in your fork](/docs/contributing) by creating each branch on top of the previous one. Run `forkstack submit` to push the branches, open the upstream PRs and link them.
+Build the stack as branches in your fork, then let forkstack open the PRs and link them. See [Contributing with forkstack](/docs/contributing).
 
-If you can push branches directly to the upstream repository, you can use GitHub's own stacked PRs with `gh stack`.
+If you can push branches to the upstream repository, use GitHub's own stacked PRs with `gh stack` instead.
