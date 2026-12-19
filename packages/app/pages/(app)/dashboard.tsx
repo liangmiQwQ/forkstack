@@ -31,7 +31,7 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
   const prCount = active.reduce((count, stack) => count + stack.prIds.length, 0)
 
   return (
-    <div className='flex flex-col gap-8'>
+    <div className='flex min-h-full flex-col gap-8'>
       <header className='flex flex-wrap items-end justify-between gap-4'>
         <div className='flex flex-col gap-1'>
           <h1 className='text-2xl font-semibold'>Stacks</h1>
@@ -51,15 +51,6 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
           </div>
         )}
       </header>
-
-      <p className='rounded-lg border border-neutral-500/15 px-4 py-3 text-sm text-neutral-500'>
-        Working with standalone PRs? You can turn on merged-branch cleanup and default-branch sync
-        in{' '}
-        <Link href='/settings/extras' className='text-current underline underline-offset-4'>
-          Settings → Extras
-        </Link>
-        .
-      </p>
 
       {active.length === 0 && <EmptyState />}
       {active.length > 0 && (
@@ -89,6 +80,17 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
         </GithubSignInBoundary>
       )}
       {archived.length > 0 && <History archived={archived} historyOpen={historyOpen} />}
+
+      <footer className='mt-auto border-t border-neutral-500/15 pt-5 text-center text-sm text-balance text-neutral-500 dark:text-neutral-400'>
+        Set up branch cleanup and fork sync for standalone PRs in{' '}
+        <Link
+          href='/settings/extras'
+          className='whitespace-nowrap text-current underline underline-offset-4'
+        >
+          Settings → Extras
+        </Link>
+        .
+      </footer>
     </div>
   )
 }
