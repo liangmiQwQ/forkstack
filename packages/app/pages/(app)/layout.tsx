@@ -5,7 +5,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const { profile } = useShared()
 
   return (
-    <div className='grid min-h-dvh grid-rows-[auto_1fr]'>
+    <>
       <NavigationProgress />
       <header className='border-b border-neutral-500/20'>
         <div className='mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:justify-start sm:gap-6 sm:px-6'>
@@ -41,10 +41,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className='mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 sm:py-10'>
-        {children}
-      </main>
-    </div>
+      <main className='mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10'>{children}</main>
+    </>
   )
 }
 

@@ -31,7 +31,7 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
   const prCount = active.reduce((count, stack) => count + stack.prIds.length, 0)
 
   return (
-    <div className='flex min-h-full flex-col gap-8'>
+    <div className='flex flex-col gap-8'>
       <header className='flex flex-wrap items-end justify-between gap-4'>
         <div className='flex flex-col gap-1'>
           <h1 className='text-2xl font-semibold'>Stacks</h1>
@@ -79,18 +79,14 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
           </Suspense>
         </GithubSignInBoundary>
       )}
-      {archived.length > 0 && <History archived={archived} historyOpen={historyOpen} />}
-
-      <footer className='mt-auto border-t border-neutral-500/15 pt-5 text-center text-sm text-balance text-neutral-500 dark:text-neutral-400'>
-        Set up branch cleanup and fork sync for standalone PRs in{' '}
-        <Link
-          href='/settings/extras'
-          className='whitespace-nowrap text-current underline underline-offset-4'
-        >
-          Settings → Extras
+      <p className='-mt-6 text-right text-xs text-neutral-500 dark:text-neutral-400'>
+        Standalone PRs?{' '}
+        <Link href='/settings/extras' className='underline underline-offset-2'>
+          Set up branch cleanup and sync
         </Link>
-        .
-      </footer>
+      </p>
+
+      {archived.length > 0 && <History archived={archived} historyOpen={historyOpen} />}
     </div>
   )
 }
