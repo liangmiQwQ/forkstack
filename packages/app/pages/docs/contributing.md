@@ -7,61 +7,69 @@ description: Open a stack of PRs from your fork with the forkstack CLI.
 
 ## Install
 
-forkstack needs the [GitHub CLI](https://cli.github.com). Sign in to it first:
+Sign in to the [GitHub CLI](https://cli.github.com) with `gh auth login`. Then choose one way to install forkstack.
 
-```sh
-gh auth login
-```
+### GitHub CLI extension
 
-Install forkstack as a GitHub CLI extension, which needs no Node.js, and run it as `gh forkstack`:
+The extension works without Node.js. Use `gh forkstack` wherever this guide uses `forkstack`.
 
 ```sh
 gh extension install liangmiQwQ/gh-forkstack
+gh forkstack login
 ```
 
-Or install it from npm, and run it as `forkstack`:
+### npm
 
 ```sh
 npm install -g forkstack
-```
-
-Then sign in to forkstack once. It opens a link on forkstack.dev in your browser, where you sign in with the same GitHub account as `gh` and authorize the CLI. forkstack asks GitHub for access to your public repositories, to push rebases as you, including ones that update workflow files, and to add a push webhook to the forks you link.
-
-```sh
 forkstack login
 ```
 
-forkstack expects your fork as the `origin` remote, and the upstream repository as the `upstream` remote. Without an `upstream` remote, it uses your fork's parent on GitHub. Pass `--fork <remote>` or `--upstream <remote>` to any command to use other remotes.
+### Account and remotes
 
-## Recommended agent skills
+When the browser opens, sign in with the same GitHub account you use for `gh`. forkstack asks for permission to push rebased commits to public repositories, including changes to workflow files. You need admin access to your fork so forkstack can add a push webhook when you link a stack.
 
-If you use a coding agent, we recommend the [`stacked-prs` skill](https://github.com/liangmiQwQ/forkstack/blob/main/skills/stacked-prs/SKILL.md). It helps your agent split a change into reviewable PRs, write a description for each one and apply review feedback to the right branch.
-
-```sh
-npx skills add liangmiQwQ/forkstack
-```
+By default, `origin` points to your fork and `upstream` points to the original repository. If there's no `upstream` remote, forkstack looks up your fork's parent on GitHub. To use different remotes, pass `--fork <remote>` or `--upstream <remote>`.
 
 ## Build a stack
 
-If you already have forkstack installed, check `forkstack submit --help` first. **Upgrade before previewing if `--dry-run` is missing.** Older versions can ignore the flag and push.
-
-forkstack finds the stack from git history. Create each branch on top of the previous one, then preview the stack from any of its branches.
+forkstack reads the branch order from Git history. For example, start a parser refactor on a branch off `main`.
 
 ```sh
 git switch -c refactor-parser main
-# commit the first step
+```
+
+Commit the refactor, then create the plugin branch on top of it.
+
+```sh
 git switch -c parser-plugins
-# commit the second step, which builds on the first
+```
+
+Commit the plugin changes on this branch. You can now preview and submit the stack from either branch.
+
+### Preview the stack
+
+Previews require forkstack **0.6.0 or later**. Earlier versions can push even with `--dry-run`.
+
+```sh
 forkstack submit --dry-run
 ```
 
-The preview shows the destination fork, upstream base, and branches from bottom to top. It tells you which PRs would open, which PR numbers would be reused, and whether the stack link would change. It can fetch the trunk and query GitHub and forkstack. It never pushes or changes PRs, stack links, or comments.
+Check the destination fork, base branch and merge order. The preview shows which PRs forkstack will open or reuse and whether the stack link will change. It can fetch the base branch, but it won't push or change any PRs.
 
-If you spot a temporary branch, pass `--exclude <branch>` for each branch to leave out. Use the same options for the preview and the submission, including any remote overrides and `--draft` to open new PRs as drafts.
+Use `--draft` to open new PRs as drafts. Repeat `--exclude <branch>` for each temporary branch you want to skip. Keep these options when you submit.
+
+## What submit changes
+
+`forkstack submit` pushes the selected branches to your fork with `--force-with-lease`, opens any missing upstream PRs and links the stack. Add `--edit` to [write PR descriptions](#write-pr-descriptions) before pushing.
+
+Run `submit` again to push updates or add a branch. Existing PR titles and descriptions stay unchanged. A new stack needs at least two branches, but you can submit a single branch on top of an existing stack.
 
 ## Write PR descriptions
 
-Run `forkstack submit --edit` to open your Git editor once for all new PRs. Each section starts with a branch marker. Keep that line, edit the title on the next line, and explain what this layer changes and why in the Markdown below it.
+By default, forkstack uses the subject of each branch's first unique commit as the PR title and leaves the description empty.
+
+Run `forkstack submit --edit` to open your Git editor once for all new PRs. Keep each branch marker, put the title on the next line and write the description below it. forkstack fills in the upstream PR template if there's a single template or a default `pull_request_template.md`.
 
 ```text
 <!-- forkstack: refactor-parser -->
@@ -77,72 +85,69 @@ Let callers register a tokenizer for a custom file format.
 The built-in tokenizer still handles other files.
 ```
 
-forkstack suggests a title from the first commit unique to each branch. It fills the body with the upstream repository's PR template if there's a single template or a default `pull_request_template.md`. Plain `forkstack submit` uses the suggested titles and leaves new descriptions empty. Existing PR titles and descriptions stay as they are.
+Save and close the editor to submit. To cancel, clear the file and save it or exit the editor with an error.
 
-Save and close the editor to submit. To cancel, clear the file and save it or exit the editor with an error. A dry run skips the editor.
+### Submit from a file
 
-Scripts and coding agents can pass the same Markdown with `--body-file prs.md` or pipe it to `--body-file -`. Include one section per new PR. forkstack matches sections by branch name and checks them before pushing. You can check the file during a preview.
+For scripts, save the same Markdown in `prs.md` with one section per new PR. You can [preview](#preview-the-stack) the file before pushing.
 
 ```sh
 forkstack submit --dry-run --body-file prs.md
 ```
 
-When the preview looks right, drop `--dry-run` to submit.
-
-## What submit changes
-
-`submit` pushes the selected branches to your fork with `--force-with-lease`, opens any missing upstream PRs, and links the stack.
-
-forkstack links a stack only from a fork you have admin access to, such as one under your own GitHub account, since it adds a push webhook there to see your pushes.
-
-Run `submit` again after adding a branch on top, or after changing any branch. `submit` refuses a single branch, unless it builds on the top PR of a stack you linked before, such as when the lower branches live on another machine.
+Remove `--dry-run` to submit. To read from standard input, use `--body-file -`. forkstack checks each section against the branch names before pushing.
 
 ## Keep it up to date
 
-After changing a lower branch, or when `main` moves on, rebase the stack:
+### After editing a lower branch
 
-```sh
-forkstack rebase
-```
+Run `forkstack rebase` to replay each branch on top of the updated branch below it. This also brings the lowest open branch up to date with the base branch. forkstack force-pushes changed branches to your fork.
 
-It rebases each branch onto the new head of the one below it, and the bottom open branch onto the latest trunk, then force-pushes the branches that differ from your fork. Branches whose PRs merged are skipped.
+If a conflict stops the rebase, resolve it, stage the files with `git add` and run `forkstack rebase --continue`. To restore the original branches, run `forkstack rebase --abort`.
 
-When a branch conflicts, resolve the conflicts, `git add` them, and run `forkstack rebase --continue`. Run `forkstack rebase --abort` to restore every branch as it was.
+### After a merge
 
-You don't need to rebase after a merge. When the bottom PR merges, forkstack rebases the rest on GitHub. You can also rebase from the [dashboard](/dashboard). Merged PRs stay in the stack, so its page and the comment on each PR keep showing the whole stack.
+When the bottom PR merges, forkstack automatically rebases the remaining branches on GitHub. You can also start a rebase from the [dashboard](/dashboard).
 
-Once every PR has merged, the comments lose their action buttons and the stack moves to **History** on your dashboard. Choose **View** to open the public stack page and share its URL. The link stays the same and has no expiration date. Deleting the stack from History breaks the link and leaves the PRs and their comments on GitHub.
+Run `forkstack sync` to update your local branches after a rebase on GitHub. It pulls from your fork, replays local commits, rebases the stack and pushes any changes. It deletes local branches for merged PRs unless they have unpushed commits.
 
-After forkstack rebases on GitHub, your local branches are behind. Bring them up to date:
+If a conflict occurs while pulling, resolve it, stage the files and run `git rebase --continue`. Then run `forkstack sync` again.
 
-```bash
-forkstack sync
-```
+### After the last merge
 
-It pulls each branch from your fork and replays any commits you made locally on top. Then it rebases the stack like `forkstack rebase`, pushes the branches that differ from your fork, and deletes local branches for merged PRs unless they have unpushed commits. When a branch conflicts while pulling, resolve it, run `git rebase --continue`, then run `forkstack sync` again.
+The stack moves to **History** on your [dashboard](/dashboard) and the PR comments lose their action buttons. Choose **View** to share the public stack page. Its URL works until you delete the stack from History. Deleting it leaves the PRs and comments on GitHub.
 
 ## Signed commits
 
-A rebase on GitHub writes new commits, which drops their signatures. To keep them Verified, open [Settings](/settings/signing) and generate a signing key, then add its public key to your GitHub account as a [GPG key](https://github.com/settings/gpg/new). forkstack signs every later rebase of your stacks with it, including one a maintainer starts or one after a merge. Each commit keeps its author, and you become its committer, with the email you picked for the key. GitHub only verifies the signature when that email is verified on your account.
+Rebasing rewrites commits and removes their original signatures. To keep commits verified after a rebase on GitHub, generate a signing key in [Settings](/settings/signing) using an email verified on your GitHub account. Add the public key to GitHub as a [GPG key](https://github.com/settings/gpg/new).
 
-Without a key, automatic rebases pause when your stack has verified commits. You or a maintainer with edit access can confirm a single unsigned rebase. Rewritten commits lose their signatures. To skip confirmation and allow automatic rebases across all your stacks, enable **Allow unsigned rebases** in [Settings](/settings/signing).
+forkstack signs future rebases with that key, including automatic rebases and those a maintainer starts. Each commit keeps its original author and lists you as the committer. forkstack stores the private key encrypted. To remove the key, delete it in Settings and on GitHub.
 
-If the base branch requires signed commits, add a signing key or run `forkstack rebase` locally with Git signing enabled.
+Without a key, automatic rebases pause when a stack contains verified commits. You or a maintainer with edit access can confirm one unsigned rebase. To allow unsigned rebases across all your stacks, enable **Allow unsigned rebases** in [Settings](/settings/signing).
 
-forkstack keeps the private key encrypted on its server and never shows it. Delete it in Settings at any time, and remove it on GitHub too.
+If the base branch requires signed commits, set up a key or run `forkstack rebase` locally with Git signing enabled.
 
 ## Commands
 
-| Command                                          | What it does                                                                            |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `forkstack login`                                | Sign in to forkstack in the browser, once                                               |
-| `forkstack submit`                               | Push every branch of the stack to your fork, open their upstream PRs and link the stack |
-| `forkstack view`                                 | Show the stack with each PR's state, checks and review                                  |
-| `forkstack checkout <pr-url \| pr-number \| id>` | Fetch every branch of a stack and check out the top one                                 |
-| `forkstack rebase [--continue \| --abort]`       | Rebase the stack onto the latest trunk locally, then force-push it                      |
-| `forkstack sync`                                 | Pull the stack from your fork, rebase local commits onto it, and push them              |
-| `forkstack unstack`                              | Unlink the stack. Its PRs stay open                                                     |
-| `forkstack up`, `down`, `top`, `bottom`, `trunk` | Move around the stack                                                                   |
-| `forkstack switch`                               | Pick a branch of the stack to check out                                                 |
+| Command                                          | What it does                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `forkstack login`                                | [Authorize the CLI](#install) in your browser                                   |
+| `forkstack submit`                               | [Push the stack](#what-submit-changes) and open any missing PRs                 |
+| `forkstack view`                                 | Show PRs in merge order with checks, reviews and diff links                     |
+| `forkstack checkout <pr-url \| pr-number \| id>` | Fetch the open branches and check out the top one                               |
+| `forkstack rebase [--continue \| --abort]`       | [Rebase locally](#after-editing-a-lower-branch) and force-push changed branches |
+| `forkstack sync`                                 | [Sync with your fork](#after-a-merge) and clean up merged local branches        |
+| `forkstack up`, `down`                           | Move one branch up or down                                                      |
+| `forkstack top`, `bottom`, `trunk`               | Check out the top, bottom or base branch                                        |
+| `forkstack switch`                               | Choose a branch from an interactive list                                        |
+| `forkstack unstack`                              | Unlink the stack and leave its PRs open                                         |
 
-`checkout` creates or fast-forwards a local branch for each open PR in the stack. A local branch with commits that were never pushed is left as it is.
+`checkout` creates or fast-forwards a local branch for each open PR. It leaves branches with unpushed commits alone.
+
+## Recommended agent skills
+
+The [stacked-prs skill](https://github.com/liangmiQwQ/forkstack/blob/main/skills/stacked-prs/SKILL.md) helps a coding agent split a change into PRs, write descriptions and apply feedback to the right branch.
+
+```sh
+npx skills add liangmiQwQ/forkstack
+```

@@ -37,7 +37,7 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
       </header>
 
       <div className='mx-auto flex max-w-5xl flex-col gap-8 px-6 pt-10 pb-20 md:flex-row'>
-        <nav className='flex shrink-0 gap-1 md:w-48 md:flex-col'>
+        <nav className='flex shrink-0 gap-1 max-md:flex-wrap md:w-48 md:flex-col'>
           {PAGES.map(page => (
             <Link
               key={page.href}
