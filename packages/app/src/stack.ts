@@ -1,6 +1,6 @@
 import type { PullRequest } from '@forkstack/core/discovery'
 import { stackPrTable, stackTable } from '@schema'
-import { and, asc, db, desc, eq, exists, inArray, isNull, sql } from 'void/db'
+import { and, asc, db, desc, eq, exists, inArray, isNotNull, isNull, sql } from 'void/db'
 import type { SQL } from 'void/db'
 
 export interface StoredStack {
@@ -23,6 +23,31 @@ export interface StoredPr {
 // Newest first, so the stack the user just linked is on top.
 export function listStacks(userId: string): Promise<StoredStack[]> {
   return queryStacks(eq(stackTable.userId, userId))
+}
+
+export function listActiveStacks(userId: string): Promise<StoredStack[]> {
+  return queryStacks(eq(stackTable.userId, userId), isNull(stackTable.archivedAt))
+}
+
+export async function hasArchivedStacks(userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: stackTable.id })
+    .from(stackTable)
+    .where(and(eq(stackTable.userId, userId), isNotNull(stackTable.archivedAt)))
+    .limit(1)
+  return rows.length > 0
+}
+
+export function listArchivesWithoutSummaries(
+  userId: string,
+  ids?: string[]
+): Promise<StoredStack[]> {
+  return queryStacks(
+    eq(stackTable.userId, userId),
+    isNotNull(stackTable.archivedAt),
+    isNull(stackTable.mergedPrs),
+    ids && inArray(stackTable.id, ids)
+  )
 }
 
 export async function getStack(id: string): Promise<StoredStack | null> {
@@ -86,8 +111,12 @@ export async function replaceStackPrs(stack: StoredStack, prs: PullRequest[]): P
   return inserted.length > 0
 }
 
-export async function deleteStack(id: string): Promise<void> {
-  await db.delete(stackTable).where(eq(stackTable.id, id))
+export async function deleteActiveStack(id: string): Promise<boolean> {
+  const removed = await db
+    .delete(stackTable)
+    .where(activeStack(id))
+    .returning({ id: stackTable.id })
+  return removed.length > 0
 }
 
 function activeStack(id: string) {
@@ -100,7 +129,11 @@ function activeStackExists(id: string) {
 
 // Check the complete, ordered membership in the write itself. A cached or partial
 // GitHub response must not archive a stack that now includes another open PR.
-export async function archiveStack(id: string, prIds: string[]): Promise<Date | null> {
+export async function archiveStack(id: string, prs: PullRequest[]): Promise<Date | null> {
+  const prIds = prs.map(pr => pr.id)
+  const archivedAt = new Date(
+    Math.max(...prs.map(pr => (pr.mergedAt ? Date.parse(pr.mergedAt) : Date.now())))
+  )
   const members = db
     .select({ prId: stackPrTable.prId })
     .from(stackPrTable)
@@ -108,7 +141,7 @@ export async function archiveStack(id: string, prIds: string[]): Promise<Date | 
     .orderBy(asc(stackPrTable.position))
   const archived = await db
     .update(stackTable)
-    .set({ archivedAt: new Date() })
+    .set({ archivedAt, mergedPrs: prs.map(({ number, title, url }) => ({ number, title, url })) })
     .where(
       and(
         activeStack(id),
@@ -137,7 +170,7 @@ export async function removePrs(stackId: string, prIds: string[]): Promise<boole
   return removed.length > 0
 }
 
-async function queryStacks(where: SQL): Promise<StoredStack[]> {
+async function queryStacks(where: SQL, ...filters: (SQL | undefined)[]): Promise<StoredStack[]> {
   const rows = await db
     .select({
       stackId: stackTable.id,
@@ -150,7 +183,7 @@ async function queryStacks(where: SQL): Promise<StoredStack[]> {
     })
     .from(stackTable)
     .innerJoin(stackPrTable, eq(stackPrTable.stackId, stackTable.id))
-    .where(where)
+    .where(and(where, ...filters))
     .orderBy(desc(stackTable.createdAt), asc(stackPrTable.position))
 
   const stacks = new Map<string, StoredStack>()

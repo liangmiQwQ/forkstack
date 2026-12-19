@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 
 import type { PullRequest } from '@forkstack/core/discovery'
-import { Context, Hono } from 'hono'
+import { Hono } from 'hono'
 import type { Handler } from 'hono'
 import type { ReactNode } from 'react'
 import { renderToReadableStream } from 'react-dom/server'
@@ -11,12 +11,14 @@ import type { CloudContext } from 'void'
 import { actions, loader as dashboard } from '../pages/(app)/dashboard.server.ts'
 import type { Props as DashboardProps } from '../pages/(app)/dashboard.server.ts'
 import DashboardPage from '../pages/(app)/dashboard.tsx'
+import { loader as historyLoader } from '../pages/(app)/dashboard/history.server.ts'
+import type { Props as HistoryProps } from '../pages/(app)/dashboard/history.server.ts'
+import HistoryPage from '../pages/(app)/dashboard/history.tsx'
 import { head, loader } from '../pages/(app)/stacks/[id]/index.server.ts'
 import type { Props } from '../pages/(app)/stacks/[id]/index.server.ts'
 import StackPage from '../pages/(app)/stacks/[id]/index.tsx'
-import { GET as loadHistory } from '../routes/dashboard/history.ts'
 import { GET as preview } from '../routes/stacks/[id]/preview.png.ts'
-import { updateComment } from '../src/github.ts'
+import { fetchPrSummaries, updateComment } from '../src/github.ts'
 import { saveMembers, unlinkPrs } from '../src/stack-link.ts'
 import { getStack, replaceStackPrs } from '../src/stack.ts'
 
@@ -48,7 +50,10 @@ vi.mock('void/auth', () => ({ getUser: () => null, requireAuth: () => ({ id: 'ow
 vi.mock('void/client', () => ({}))
 vi.mock('@void/react', () => ({
   Form: ({ children }: { children: ReactNode }) => children,
-  Link: ({ children }: { children: ReactNode }) => children,
+  Link: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
+  useRouter: () => ({}),
   useForm: () => ({ pending: false })
 }))
 vi.mock('../src/account.ts', () => ({ getGithubToken: () => Promise.resolve('token') }))
@@ -70,6 +75,8 @@ vi.mock('../src/restack-job.ts', () => ({
 }))
 vi.mock('../src/github.ts', () => ({
   updateComment: vi.fn(),
+  deleteComment: vi.fn(),
+  fetchPrSummaries: vi.fn((_token: string, ids: string[]) => Promise.resolve(ids.map(pr))),
   fetchRestackState: () => Promise.resolve(null),
   fetchPrsWithCounts: (_token: string, ids: string[]) =>
     Promise.resolve(ids.filter(id => id !== 'missing').map(pr)),
@@ -86,6 +93,7 @@ function pr(id: string): PullRequest {
     title: `Step ${id}`,
     url: `https://github.com/upstream/repo/pull/${id}`,
     state: Number(id) <= 2 ? 'MERGED' : 'OPEN',
+    mergedAt: Number(id) > 0 && Number(id) <= 2 ? `2026-02-0${id}T12:00:00Z` : null,
     baseRepo: 'upstream/repo',
     headRepo: 'owner/repo',
     baseRef: 'main',
@@ -112,6 +120,10 @@ const app = new Hono()
   .get('/dashboard', async c => {
     const props = (await dashboard(c as CloudContext)) as DashboardProps
     return render(<DashboardPage {...props} />)
+  })
+  .get('/dashboard/history', async c => {
+    const props = (await historyLoader(c as CloudContext)) as HistoryProps
+    return render(<HistoryPage {...props} />)
   })
   .get('/stacks/:id', async c => {
     const props = (await loader(c as CloudContext)) as Props
@@ -202,7 +214,7 @@ it('refreshes both preview layouts as the stack merges, even with a stale snapsh
   expect(previous.headers.get('location')).toBe(new URL(archived.twitter, 'http://localhost').href)
 })
 
-it('keeps an old stack public at its original URL until the owner deletes it', async () => {
+it('keeps an archived stack public at its original URL after a stale unlink request', async () => {
   sqlite.exec(`UPDATE stack SET archivedAt = unixepoch('2025-01-01') * 1000`)
   const page = await app.request('/stacks/shared')
   expect(page.status).toBe(200)
@@ -214,8 +226,8 @@ it('keeps an old stack public at its original URL until the owner deletes it', a
   expect(updateComment).not.toHaveBeenCalled()
 
   const deleted = await deleteSharedStack()
-  expect(deleted.status).toBe(204)
-  expect((await app.request('/stacks/shared')).status).toBe(404)
+  expect(deleted.status).toBe(409)
+  expect((await app.request('/stacks/shared')).status).toBe(200)
 })
 
 it('retries a failed final comment on the next visit and then leaves the archive read-only', async () => {
@@ -235,6 +247,21 @@ it('retries a failed final comment on the next visit and then leaves the archive
     expect.stringContaining('Every PR in this stack has merged.')
   )
   expect((await getStack('shared'))?.archivedAt).toBeInstanceOf(Date)
+
+  const dashboardHtml = await (await app.request('/dashboard')).text()
+  expect(dashboardHtml).toContain('href="/dashboard/history"')
+  expect(dashboardHtml).toContain('No active stacks')
+  expect(dashboardHtml).not.toContain('Step 1')
+  expect(dashboardHtml).toContain('Link a stack')
+  expect(dashboardHtml).not.toContain('No stacks yet')
+  expect(dashboardHtml).not.toContain('Unlink')
+
+  const history = await (await app.request('/dashboard/history')).text()
+  expect(history).toContain('February 2026')
+  expect(history).toContain('Feb 2, 2026')
+  expect(history).toContain('Step 1')
+  expect(history).not.toContain('Unlink')
+  expect(fetchPrSummaries).not.toHaveBeenCalled()
 
   vi.mocked(updateComment).mockClear()
   await app.request('/stacks/shared')
@@ -270,23 +297,77 @@ it('rejects in-flight membership changes if the archive was saved first', async 
   expect((await getStack('shared'))?.prs).toEqual(stack.prs)
 })
 
-it('keeps active PRs and the History delete button available when archived PRs cannot load', async () => {
+it('keeps older archives off the dashboard and loads missing titles only in History', async () => {
   sqlite.exec(`UPDATE stack SET archivedAt = unixepoch('2025-01-01') * 1000;
     INSERT INTO stack (id, userId, baseRepo, headRepo, createdAt)
     VALUES ('active', 'owner', 'upstream/repo', 'owner/repo', 1);
     INSERT INTO stack_pr (prId, stackId, position)
     VALUES ('3', 'active', 0), ('4', 'active', 1)`)
-  const page = await app.request('/dashboard', { headers: { Cookie: 'dashboard-history=open' } })
-  const html = await page.text()
+  vi.mocked(fetchPrSummaries).mockRejectedValueOnce(new Error('Repository unavailable'))
+  const html = await (await app.request('/dashboard')).text()
   expect(html).toContain('Step 3')
   expect(html).toContain('Step 4')
-  expect(html).toContain('Jan 1, 2025')
-  expect(html).toContain('aria-label="Delete this stack"')
+  expect(html).toContain('href="/dashboard/history"')
+  expect(html).not.toContain('Recently merged')
+  expect(html).not.toContain('href="/stacks/shared"')
+  expect(fetchPrSummaries).not.toHaveBeenCalled()
 
-  const context = new Context(new Request('http://localhost/dashboard/history'))
-  await expect(loadHistory(context as CloudContext)).rejects.toThrow('Repository unavailable')
-  const deleted = await deleteSharedStack()
-  expect(deleted.status).toBe(204)
+  const history = await (await app.request('/dashboard/history')).text()
+  expect(history).toContain('Jan 1, 2025')
+  expect(history).toContain('href="/stacks/shared"')
+  expect(history).toContain('Pull requests unavailable')
+  expect(history).not.toContain('Step 3')
+  expect(history).not.toContain('Delete this stack')
+
+  const found = await app.request('/dashboard/history?q=%232')
+  expect(await found.text()).toContain('Step 1')
+  vi.mocked(fetchPrSummaries).mockClear()
+  expect(await (await app.request('/dashboard/history')).text()).toContain('Step 2')
+  expect(fetchPrSummaries).not.toHaveBeenCalled()
+})
+
+it('groups history by month, pages by stack and matches any PR without crossing accounts', async () => {
+  sqlite.exec(`DELETE FROM stack;
+    INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+    VALUES ('other', 'Other', 'other@example.org', 1, 0, 0)`)
+  const insert = sqlite.prepare(`INSERT INTO stack
+    (id, userId, baseRepo, headRepo, createdAt, archivedAt, mergedPrs)
+    VALUES (?, ?, 'upstream/project', 'owner/project', 0, ?, ?)`)
+  for (let i = 1; i <= 12; i++) {
+    const prs = [1, 2, 3].map(step => {
+      const { number, title, url } = pr(String(i * 10 + step))
+      return { number, title, url }
+    })
+    const archivedAt = Date.UTC(2026, 1, i - 9)
+    insert.run(`stack-${i}`, i === 12 ? 'other' : 'owner', archivedAt, JSON.stringify(prs))
+  }
+
+  const first = await (await app.request('/dashboard/history')).text()
+  expect(first.match(/href="\/stacks\/stack-\d+"/g)).toHaveLength(10)
+  expect(first.match(/(?:January|February) 2026/g)).toEqual(['February 2026', 'January 2026'])
+  expect(first).toMatch(/February 2026.*stack-11.*stack-10.*January 2026.*stack-9/s)
+  expect(first).not.toContain('stack-12')
+  const page = await (await app.request('/dashboard/history?q=PROJECT&page=2')).text()
+  expect(page).toContain('Step 11')
+  expect(page).not.toContain('Step 21')
+  for (const query of ['%2382', 'step%2082']) {
+    const result = await (await app.request(`/dashboard/history?q=${query}`)).text()
+    expect(result).toMatch(/Step 83.*Step 82.*Step 81/s)
+    expect(result).not.toContain('Step 91')
+  }
+  const hidden = await app.request('/dashboard/history?q=%23122')
+  expect(await hidden.text()).toContain('No matching stacks')
+})
+
+it('explains when stacks appear in an empty history', async () => {
+  const history = await (await app.request('/dashboard/history')).text()
+  expect(history).toContain('No merged stacks yet')
+  expect(history).toContain('href="/dashboard"')
+  expect(history).not.toContain('href="/stacks/shared"')
+})
+
+it('still unlinks an active stack and offers onboarding when nothing remains', async () => {
+  expect((await deleteSharedStack()).status).toBe(204)
   expect(await getStack('shared')).toBeNull()
-  expect(await getStack('active')).not.toBeNull()
+  expect(await (await app.request('/dashboard')).text()).toContain('No stacks yet')
 })

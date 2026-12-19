@@ -15,7 +15,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </Link>
 
           <nav className='flex items-center gap-1'>
-            <Link href='/dashboard' className='nav-link max-sm:px-1.5'>
+            <Link href='/dashboard' activeMatch='prefix' className='nav-link max-sm:px-1.5'>
               <span className='i-lucide-layout-dashboard min-[356px]:max-[479px]:hidden' />
               <span className='max-[355px]:sr-only'>Dashboard</span>
             </Link>

@@ -12,7 +12,7 @@ import { requirePushHook } from './push-hook.ts'
 import { addCachedSavedPrs } from './stack-cache.ts'
 import { markPrs, syncMarkers, unmarkPrs } from './stack-markers.ts'
 import { clearStackStatus } from './stack-status.ts'
-import { createStack, deleteStack, listStacks, removePrs, replaceStackPrs } from './stack.ts'
+import { createStack, deleteActiveStack, listStacks, removePrs, replaceStackPrs } from './stack.ts'
 import type { StoredStack } from './stack.ts'
 
 // Shared by the "Find stacks" page and the CLI's API, so both save stacks the same way.
@@ -191,13 +191,13 @@ function sharesPr(existing: StoredStack, stack: PullRequest[]) {
   return existing.prs.some(pr => ids.has(pr.id))
 }
 
-// An archived stack's comments no longer link to forkstack, so they stay on the PRs as a record of the stack.
 export async function unlinkStack(stack: StoredStack): Promise<void> {
-  await deleteStack(stack.id)
-  await clearStackStatus(stack.id)
-  if (!stack.archivedAt) {
-    await unmarkPrs(stack.prs)
+  // The last PR may have merged while the unlink dialog was open.
+  if (!(await deleteActiveStack(stack.id))) {
+    throw new HTTPException(409, { message: 'This stack is no longer active.' })
   }
+  await clearStackStatus(stack.id)
+  await unmarkPrs(stack.prs)
 }
 
 // A stack needs two PRs, so when fewer would be left, the whole stack is unlinked.

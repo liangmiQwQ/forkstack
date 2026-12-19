@@ -16,6 +16,8 @@ export interface PullRequest {
   /** Hashes of the commits on the PR's branch. */
   commits: string[]
   state: 'OPEN' | 'CLOSED' | 'MERGED'
+  /** GitHub's merge time, when known. */
+  mergedAt?: string | null
   isDraft: boolean
   /** `null` when the base branch does not require reviews. */
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null

@@ -1,4 +1,3 @@
-import { getCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import * as v from 'valibot'
 import { defer, defineHandler, defineHead } from 'void'
@@ -8,13 +7,11 @@ import { requireAuth } from 'void/auth'
 import { getGithubToken } from '../../src/account.ts'
 import { withGithubSignIn } from '../../src/github-sign-in.ts'
 import { fetchPrs } from '../../src/github.ts'
-import { HISTORY_COOKIE } from '../../src/history-cookie.ts'
 import { findOwnStack } from '../../src/own-stack.ts'
 import { cacheSavedPrs, readCachedSavedPrs } from '../../src/stack-cache.ts'
 import { linkStack, unlinkPrs, unlinkStack } from '../../src/stack-link.ts'
 import { rebaseAndUpdateStack } from '../../src/stack-update.ts'
-import { listStacks } from '../../src/stack.ts'
-import type { StoredStack } from '../../src/stack.ts'
+import { hasArchivedStacks, listActiveStacks } from '../../src/stack.ts'
 
 export type Props = InferProps<typeof loader>
 
@@ -24,20 +21,19 @@ const REBASE_UPDATE = v.object({ ...STACK_UPDATE.entries, confirmUnsigned: v.opt
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login' })
-  const [saved, cachedPrs] = await Promise.all([listStacks(user.id), readCachedSavedPrs(user.id)])
-  const active = saved.filter(stack => !stack.archivedAt).map(stackSummary)
-  const archived = saved
-    .filter(stack => stack.archivedAt)
-    .toSorted(byArchivedAtDesc)
-    .map(stackSummary)
+  const [saved, cachedPrs] = await Promise.all([
+    listActiveStacks(user.id),
+    readCachedSavedPrs(user.id)
+  ])
+  const active = saved.map(stack => ({
+    id: stack.id,
+    repo: stack.repo,
+    prIds: stack.prs.map(pr => pr.id)
+  }))
 
   return {
-    // The page builds its stacks from these database rows, so they are right on the first render and right after each action.
-    // Stacks stay newest first, and the history lists the latest archived first.
     active,
-    archived,
-    // Read on the server, so the history renders open or closed without a flash.
-    historyOpen: getCookie(c, HISTORY_COOKIE) === 'open',
+    showOnboarding: active.length === 0 && !(await hasArchivedStacks(user.id)),
     // PRs from the last visit fill the first screen while GitHub answers.
     cachedPrs,
     prs: defer(async () => {
@@ -52,19 +48,6 @@ export const loader = defineHandler(async c => {
     })
   }
 })
-
-function stackSummary(stack: StoredStack) {
-  return {
-    id: stack.id,
-    repo: stack.repo,
-    prIds: stack.prs.map(pr => pr.id),
-    archivedAt: stack.archivedAt?.toISOString() ?? null
-  }
-}
-
-function byArchivedAtDesc(a: StoredStack, b: StoredStack) {
-  return (b.archivedAt?.getTime() ?? 0) - (a.archivedAt?.getTime() ?? 0)
-}
 
 // Each action saves to the database first, since it is the source of truth, then updates the markers on GitHub.
 export const actions = {
@@ -107,7 +90,7 @@ export const actions = {
     body: v.object({ prId: v.string() })
   })(async (c, { body }) => {
     const user = requireAuth(c)
-    const stack = (await listStacks(user.id)).find(stack =>
+    const stack = (await listActiveStacks(user.id)).find(stack =>
       stack.prs.some(pr => pr.id === body.prId)
     )
     if (!stack) {

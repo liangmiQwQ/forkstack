@@ -121,12 +121,12 @@ function UpdatedAt({ iso }: { iso: string }) {
 }
 
 // Icons and colors follow GitHub, so a PR's state reads the same as on github.com.
-export function PrStateIcon({ pr }: { pr: PullRequest }) {
+export function PrStateIcon({ pr }: { pr: Pick<PullRequest, 'state' | 'isDraft'> }) {
   const [icon, label] = prState(pr)
   return <span className={`shrink-0 ${icon}`} role='img' aria-label={label} title={label} />
 }
 
-function prState(pr: PullRequest): [icon: string, label: string] {
+function prState(pr: Pick<PullRequest, 'state' | 'isDraft'>): [icon: string, label: string] {
   if (pr.state === 'MERGED') {
     return ['i-octicon-git-merge-16 text-purple-600 dark:text-purple-400', 'Merged']
   }
@@ -219,13 +219,16 @@ function ReviewLabel({ icon, label }: { icon: string; label: string }) {
 // Formatted in UTC, so the server and the browser render the same date.
 const DATE_FORMAT = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' })
 
+export function ArchiveDate({ date }: { date: string }) {
+  return <time dateTime={date}>{DATE_FORMAT.format(new Date(date))}</time>
+}
+
 export function ArchivedNotice({ archivedAt }: { archivedAt: string }) {
   return (
     <span className='flex items-center gap-2 text-sm text-neutral-500'>
       <span className='i-octicon-archive-16' />
       <span>
-        All merged · Archived on{' '}
-        <time dateTime={archivedAt}>{DATE_FORMAT.format(new Date(archivedAt))}</time>
+        All merged · Archived on <ArchiveDate date={archivedAt} />
       </span>
     </span>
   )

@@ -21,6 +21,7 @@ const PR_FIELDS = /* GraphQL */ `
     headRefName
     headRefOid
     state
+    mergedAt
     isDraft
     reviewDecision
     updatedAt
@@ -74,6 +75,19 @@ const PRS_QUERY = /* GraphQL */ `
     }
   }
   ${PR_FIELDS}
+`
+
+const PR_SUMMARIES_QUERY = /* GraphQL */ `
+  query ($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on PullRequest {
+        id
+        number
+        title
+        url
+      }
+    }
+  }
 `
 
 // The review button can use GitHub's own counts when the review covers the entire PR.
@@ -237,6 +251,7 @@ interface PullRequestNode {
   headRefName: string
   headRefOid: string
   state: PullRequest['state']
+  mergedAt: string | null
   isDraft: boolean
   reviewDecision: PullRequest['reviewDecision']
   updatedAt: string
@@ -364,6 +379,12 @@ export async function fetchLogin(token: string): Promise<string> {
 export async function fetchPrs(token: string, ids: string[]): Promise<PullRequest[]> {
   const nodes = await requestNodes<PullRequestNode>(token, PRS_QUERY, ids)
   return nodes.map(toPullRequest)
+}
+
+// Older archives need titles and numbers once, without checks, comments or commit histories.
+export function fetchPrSummaries(token: string, ids: string[]) {
+  type Summary = Pick<PullRequest, 'id' | 'number' | 'title' | 'url'>
+  return requestNodes<Summary>(token, PR_SUMMARIES_QUERY, ids)
 }
 
 type Counts = Pick<DiffSize, 'additions' | 'deletions'>
@@ -512,7 +533,17 @@ async function requestNodes<T>(token: string, query: string, ids: string[]): Pro
   )
 
   const results = await Promise.all(
-    chunks.map(chunk => request<NodesResult<T>>(query, { ids: chunk }))
+    chunks.map(async chunk => {
+      try {
+        return await request<NodesResult<T>>(query, { ids: chunk })
+      } catch (error) {
+        // One deleted repository should not hide other stacks in the same batch.
+        if (query === PR_SUMMARIES_QUERY && isNotFound(error) && error.data) {
+          return error.data as NodesResult<T>
+        }
+        throw error
+      }
+    })
   )
 
   return results.flatMap(result => result.nodes).filter(node => node !== null)
@@ -533,8 +564,11 @@ export function createClient(token: string) {
   return graphql.defaults({ headers: { authorization: `token ${token}` } })
 }
 
-function isNotFound(error: unknown) {
-  return error instanceof GraphqlResponseError && error.errors?.every(e => e.type === 'NOT_FOUND')
+function isNotFound(error: unknown): error is GraphqlResponseError<unknown> {
+  return (
+    error instanceof GraphqlResponseError &&
+    error.errors?.every(e => e.type === 'NOT_FOUND') === true
+  )
 }
 
 function toPullRequest(node: PullRequestNode): PullRequest {
@@ -550,6 +584,7 @@ function toPullRequest(node: PullRequestNode): PullRequest {
     headOid: node.headRefOid,
     commits: node.commits.nodes.map(({ commit }) => commit.oid),
     state: node.state,
+    mergedAt: node.mergedAt,
     isDraft: node.isDraft,
     reviewDecision: node.reviewDecision,
     updatedAt: node.updatedAt,
