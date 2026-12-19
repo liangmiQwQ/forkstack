@@ -11,8 +11,19 @@ forkstack checks for merged PRs once per hour, then runs the tools you enabled.
 
 ## Delete the merged PR's branch
 
-Removes the PR's branch from your fork after it merges upstream. Branches with new commits, protected branches, and branches used by another open PR are kept.
+Removes the PR's branch from your fork after it merges. It only acts on PRs merged after you enable it, and closing a PR without merging does nothing.
+
+The branch won't be deleted if:
+
+- It has new commits since the PR merged.
+- It is your fork's default branch.
+- It is protected by a branch protection rule or a ruleset.
+- Another open PR uses it as its head or base branch.
+
+Each merged PR is handled once, so a branch that was kept won't be deleted later.
 
 ## Sync the default branch with upstream
 
-Fast-forwards your fork's default branch after a PR from your fork merges upstream. It never force-pushes, so a branch that has diverged is left untouched.
+Fast-forwards your fork's default branch to match upstream after a PR from your fork merges there. Like branch deletion, it only acts on PRs merged after you enable it.
+
+It never force-pushes or resets your branch. If your default branch has commits that upstream doesn't have, it is left untouched.
