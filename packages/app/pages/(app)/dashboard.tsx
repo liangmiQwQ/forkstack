@@ -79,13 +79,6 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
           </Suspense>
         </GithubSignInBoundary>
       )}
-      <p className='-mt-6 text-right text-xs text-neutral-500 dark:text-neutral-400'>
-        Standalone PRs?{' '}
-        <Link href='/settings/extras' className='underline underline-offset-2'>
-          Set up branch cleanup and sync
-        </Link>
-      </p>
-
       {archived.length > 0 && <History archived={archived} historyOpen={historyOpen} />}
     </div>
   )
