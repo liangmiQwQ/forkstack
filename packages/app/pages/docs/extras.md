@@ -7,4 +7,7 @@ description: Optional tools for keeping your fork up to date after PRs merge.
 
 Extras are optional tools you can use without a stack. You can enable each tool for your fork in [Settings → Extras](/settings/extras).
 
-forkstack checks for merged PRs once per hour. After a PR merges upstream, forkstack can delete the PR's branch from your fork or fast-forward your fork's default branch.
+forkstack checks for merged PRs once per hour. After a PR from your fork merges upstream, it can:
+
+- **Delete merged branches.** Removes the PR's branch from your fork. Branches with new commits, protected branches, and branches used by another open PR are kept.
+- **Sync with upstream.** Fast-forwards your fork's default branch. It never force-pushes, so a branch that has diverged is left untouched.
