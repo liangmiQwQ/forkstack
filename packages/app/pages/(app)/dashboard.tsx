@@ -52,15 +52,6 @@ export default function DashboardPage({ active, archived, historyOpen, cachedPrs
         )}
       </header>
 
-      <p className='rounded-lg border border-neutral-500/15 px-4 py-3 text-sm text-neutral-500'>
-        Working with standalone PRs? You can turn on merged-branch cleanup and default-branch sync
-        in{' '}
-        <Link href='/settings/extras' className='text-current underline underline-offset-4'>
-          Settings → Extras
-        </Link>
-        .
-      </p>
-
       {active.length === 0 && <EmptyState />}
       {active.length > 0 && (
         // The stacks come from the database, so they stay listed with the PRs from the last visit when GitHub rejects the sign-in.
