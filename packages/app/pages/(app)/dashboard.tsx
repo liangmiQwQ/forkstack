@@ -64,7 +64,6 @@ export default function DashboardPage({ active, showOnboarding, cachedPrs, prs }
           data={prs}
           callbackURL='/dashboard'
           fallback={
-            // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- the boundary takes its fallback as a prop, and the React Compiler memoizes it.
             <StackCards
               saved={active}
               cachedPrs={cachedPrs}
@@ -74,10 +73,7 @@ export default function DashboardPage({ active, showOnboarding, cachedPrs, prs }
           }
         >
           <Suspense
-            fallback={
-              // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- Suspense takes its fallback as a prop, and the React Compiler memoizes it.
-              <StackCards saved={active} cachedPrs={cachedPrs} updates={updates} />
-            }
+            fallback={<StackCards saved={active} cachedPrs={cachedPrs} updates={updates} />}
           >
             <FreshStackList saved={active} cachedPrs={cachedPrs} prs={prs} updates={updates} />
           </Suspense>

@@ -36,9 +36,7 @@ function StackRebase({ github, status: saved, expiredAt, ...props }: Props) {
   const view = { ...props, status, running }
 
   return (
-    // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop, react-perf/jsx-no-new-array-as-prop -- ErrorBoundary takes these as props, and the React Compiler memoizes them.
     <ErrorBoundary resetKeys={[github]} fallback={<RebaseError stackId={props.stackId} />}>
-      {/* oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- Suspense takes its fallback as a prop, and the React Compiler memoizes it. */}
       <Suspense fallback={<RebaseView {...view} />}>
         <LoadedRebaseView {...view} github={github} />
       </Suspense>

@@ -3,41 +3,41 @@ packages:
 
 catalog:
   '@clack/prompts': ^1.9.0
-  '@iconify-json/lucide': ^1.2.165
-  '@iconify-json/octicon': ^1.2.41
+  '@iconify-json/lucide': ^1.2.169
+  '@iconify-json/octicon': ^1.2.42
   '@iconify-json/simple-icons': ^1.2.103
-  '@liangmi/vp-config': ^1.0.2
+  '@liangmi/vp-config': ^1.1.1
   '@octokit/graphql': ^9.0.6
   '@octokit/request': ^10.0.19
   '@octokit/request-error': ^7.1.2
   '@octokit/webhooks-methods': ^6.0.0
-  '@types/better-sqlite3': ^7.6.13
+  '@types/better-sqlite3': ^9.6.0
   '@types/node': ^26.6.12
-  '@types/react': ^19.3.3
+  '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
-  '@types/which': ^3.0.4
-  '@void/md': ^1.14.0
-  '@void/react': ^1.14.0
-  better-auth: ^1.7.30
+  '@types/which': ^3.0.5
+  '@void/md': ^1.17.1
+  '@void/react': ^1.17.1
+  better-auth: ^1.7.32
   better-sqlite3: ^13.2.0
   bumpp: ^12.3.0
   drizzle-orm: ^0.45.4
   gunshi: ^0.37.3
-  hono: ^4.13.23
+  hono: ^4.13.28
   open: ^11.0.4
   openpgp: ^6.3.2
-  oxc-transform-react: ^0.156.0
+  oxc-transform-react: ^0.164.0
   picocolors: ^1.1.1
   react: ^19.3.1
   react-dom: ^19.3.1
   react-error-boundary: ^6.1.7
-  tinyexec: ^1.5.1
-  typescript: ^7.0.2
-  unocss: ^66.14.0
+  tinyexec: ^1.6.0
+  typescript: ^7.1.2
+  unocss: ^66.15.0
   valibot: ^1.6.0
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
-  void: ^1.14.0
+  void: ^1.17.1
   which: ^7.0.0
 
 overrides:

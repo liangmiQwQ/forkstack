@@ -57,7 +57,6 @@ export default function NewStackPage({ cachedStacks, stacks, managed }: Props) {
       </div>
 
       <GithubSignInBoundary data={stacks} callbackURL='/stacks/new'>
-        {/* oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- Suspense takes its fallback as a prop, and the React Compiler memoizes it. */}
         <Suspense fallback={<CachedCandidateList stacks={cachedStacks} query={query} />}>
           <FreshCandidateList stacks={stacks} managed={managed} query={query} />
         </Suspense>

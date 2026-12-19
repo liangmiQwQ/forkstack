@@ -47,7 +47,6 @@ export function UpdateButton({
       title={title}
       confirmLabel={update.confirmUnsigned ? UNSIGNED_REBASE.label : confirmLabel}
       pendingLabel={pendingLabel}
-      // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- the preview goes below the text, and the React Compiler memoizes it.
       preview={<StackChanges layers={update.layers} />}
     >
       <UpdateText update={update} />

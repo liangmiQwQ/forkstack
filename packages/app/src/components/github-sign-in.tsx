@@ -49,9 +49,7 @@ export function GithubSignInBoundary({
 }) {
   return (
     <ErrorBoundary
-      // oxlint-disable-next-line react-perf/jsx-no-new-array-as-prop -- ErrorBoundary takes these as props, and the React Compiler memoizes them.
       resetKeys={[data]}
-      // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- ErrorBoundary takes its fallback as a prop, and the React Compiler memoizes it.
       fallback={<SignInFallback callbackURL={callbackURL}>{fallback}</SignInFallback>}
     >
       {children}

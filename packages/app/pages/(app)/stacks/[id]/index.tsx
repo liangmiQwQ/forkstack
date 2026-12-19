@@ -23,9 +23,7 @@ type ViewProps = Omit<Props, 'github'>
 // A refresh brings a new `github` promise, which resets the error boundary.
 export default function StackPage({ github, ...props }: Props) {
   return (
-    // oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop, react-perf/jsx-no-new-array-as-prop -- ErrorBoundary takes these as props, and the React Compiler memoizes them.
     <ErrorBoundary resetKeys={[github]} fallback={<StackError {...props} />}>
-      {/* oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- Suspense takes its fallback as a prop, and the React Compiler memoizes it. */}
       <Suspense fallback={<StackView {...props} />}>
         <LoadedStackView {...props} github={github} />
       </Suspense>

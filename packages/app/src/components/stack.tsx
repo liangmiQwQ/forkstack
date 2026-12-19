@@ -238,9 +238,7 @@ export function ArchivedNotice({ archivedAt }: { archivedAt: string }) {
 // The page shows what went wrong where `data` is used, so a failure only stops the spinner here.
 export function SyncStatus({ data }: { data: Promise<unknown> }) {
   return (
-    // oxlint-disable-next-line react-perf/jsx-no-new-array-as-prop -- ErrorBoundary takes these as props, and the React Compiler memoizes them.
     <ErrorBoundary resetKeys={[data]} fallback={null}>
-      {/* oxlint-disable-next-line react-perf/jsx-no-jsx-as-prop -- Suspense takes its fallback as a prop, and the React Compiler memoizes it. */}
       <Suspense fallback={<Syncing />}>
         <Synced data={data} />
       </Suspense>
