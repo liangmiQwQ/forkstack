@@ -8,10 +8,10 @@ import { GitHubIcon } from '../../src/icons/github.tsx'
 // Listed by hand to keep the reading order, and so typed routes check each link. Titles match each page's frontmatter.
 const PAGES = [
   { href: '/docs', title: 'Getting started' },
-  { href: '/docs/extras', title: 'Extra Tools' },
   { href: '/docs/contributing', title: 'Contributing' },
   { href: '/docs/maintainers', title: 'For maintainers' },
-  { href: '/docs/why', title: 'Why forkstack' }
+  { href: '/docs/why', title: 'Why forkstack' },
+  { href: '/docs/extras', title: 'Extra Tools' }
 ] as const
 
 export default function DocsLayout({ children }: { children: ReactNode }) {

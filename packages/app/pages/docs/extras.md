@@ -1,29 +1,29 @@
 ---
 title: Extra Tools
-description: Clean up merged PR branches and fast-forward your fork's default branch after upstream merges.
+description: Optional tools for keeping your fork up to date after PRs merge.
 ---
 
 # Extra Tools
 
-Extras are optional tools that are unrelated to managing a stack. Configure them in [Settings → Extras](/settings/extras), for any fork you can push to. A linked stack is not required.
+Extras are optional tools you can use without a stack. You can enable each tool for your fork in [Settings → Extras](/settings/extras).
 
-Both tools are off by default and have independent switches for each fork. They apply to standalone and stacked PRs from that fork. forkstack checks merged PRs hourly; this is separate from the faster notifications that trigger automatic stack restacks.
-
-Newly enabled tools only process PRs merged after they are enabled. Closing a PR without merging does nothing.
+forkstack checks for merged PRs once per hour, then runs the tools you enabled.
 
 ## Delete the merged PR's branch
 
-This removes the PR's source branch from your fork only when it is safe:
+Removes the PR's branch from your fork after it merges. It only acts on PRs merged after you enable it, and closing a PR without merging does nothing.
 
-- The PR was actually merged.
-- The branch still points to the head commit at merge time.
-- It is not the default branch or a protected branch.
-- No other open PR uses it as a head or base branch.
+The branch won't be deleted if:
 
-A merged branch is removed without waiting for restacks above it: forkstack can still find a merged PR and restack the layers above it after its branch is gone. New commits on the branch keep it. If the branch was already deleted, forkstack treats that as done and `forkstack sync` can use the merged PR's head SHA when checking your local branch.
+- It has new commits since the PR merged.
+- It is your fork's default branch.
+- It is protected by a branch protection rule or a ruleset.
+- Another open PR uses it as its head or base branch.
+
+Each merged PR is handled once, so a branch that was kept won't be deleted later.
 
 ## Sync the default branch with upstream
 
-This fast-forwards the fork's own default branch after an upstream PR from that fork merges. It uses the default branch names reported by GitHub, so a branch called `develop` or `trunk` works too. If the upstream default branch has not moved, there is nothing to update.
+Fast-forwards your fork's default branch to match upstream after a PR from your fork merges there. Like branch deletion, it only acts on PRs merged after you enable it.
 
-forkstack never force-pushes or resets the default branch. If the fork has commits upstream does not have, its history has diverged, or the branch changes concurrently, it is left untouched. This option is independent of branch deletion.
+It never force-pushes or resets your branch. If your default branch has commits that upstream doesn't have, it is left untouched.
