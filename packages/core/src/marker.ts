@@ -80,10 +80,9 @@ function renderRebaseButton(stackId: string) {
 
 function renderReviewButton(pr: PullRequest, parent?: PullRequest) {
   const review = `${SITE_URL}/review/${pr.id}`
-  // GitHub's own count is already right for the bottom PR.
   return renderImageLink(
     review,
-    parent ? `${review}/button.svg` : `${SITE_URL}/buttons/review`,
+    `${review}/button.svg`,
     "Review only this PR's changes",
     parent ? `Changes in #${pr.number} only · #${parent.number} → #${pr.number}` : undefined
   )

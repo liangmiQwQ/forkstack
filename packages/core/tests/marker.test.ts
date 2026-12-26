@@ -69,13 +69,13 @@ it('drops the stack and review links once every PR has merged', () => {
   expect(comment).toContain('> Every PR in this stack has merged.')
 })
 
-it('puts the diff size on the single review link only above the bottom PR', () => {
+it('puts the diff size on the single review link of every PR', () => {
   const stack = [pr(1), pr(2)]
   const bottom = renderComment('stack', stack, 0)
   const top = renderComment('stack', stack, 1)
 
-  expect(bottom).toContain('src="https://forkstack.dev/buttons/review"')
-  expect(bottom).not.toContain('/button.svg')
+  expect(bottom.match(/href="https:\/\/forkstack.dev\/review\/node-1"/g)).toHaveLength(1)
+  expect(bottom).toContain('src="https://forkstack.dev/review/node-1/button.svg"')
   expect(top.match(/href="https:\/\/forkstack.dev\/review\/node-2"/g)).toHaveLength(1)
   expect(top).toContain('title="Changes in #2 only · #1 → #2"')
   expect(top).toContain('src="https://forkstack.dev/review/node-2/button.svg"')

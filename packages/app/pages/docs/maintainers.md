@@ -41,7 +41,7 @@ The comment on a PR lists the stack with the top PR first and the base branch la
 - **View the stack**, the stack page.
 - **Rebase stack**, the page where you can start a rebase if you have permission.
 
-On every PR above the bottom one, the **Review diff** button shows the lines added and removed by that PR alone. The count in GitHub's header includes the PRs below it.
+The **Review diff** button shows the lines added and removed by that PR alone. The count in GitHub's header also includes any PRs below it.
 
 The stack page is where the live state, checks and review of each PR are shown.
 
