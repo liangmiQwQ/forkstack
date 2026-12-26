@@ -46,7 +46,13 @@ jobs:
 
       - name: Publish to NPM
         if: github.event_name == 'push'
-        run: vp pm publish -r --access public --no-git-checks
+        run: |
+          tag=latest
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            prerelease="${RELEASE_TAG#*-}"
+            tag="${prerelease%%.*}"
+          fi
+          vp pm publish -r --access public --no-git-checks --tag "$tag"
 
   cloudflare:
     name: Deploy app
@@ -118,6 +124,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" executables/* \
             --repo liangmiQwQ/gh-forkstack \
+            --prerelease=${{ contains(env.RELEASE_TAG, '-') }} \
             --title "$RELEASE_TAG" \
             --notes "See https://github.com/liangmiQwQ/forkstack/releases/tag/$RELEASE_TAG"
         env:
