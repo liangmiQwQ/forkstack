@@ -369,5 +369,7 @@ it('explains when stacks appear in an empty history', async () => {
 it('still unlinks an active stack and offers onboarding when nothing remains', async () => {
   expect((await deleteSharedStack()).status).toBe(204)
   expect(await getStack('shared')).toBeNull()
-  expect(await (await app.request('/dashboard')).text()).toContain('No stacks yet')
+  const onboarding = await (await app.request('/dashboard')).text()
+  expect(onboarding).toContain('No stacks yet')
+  expect(onboarding).toContain('href="/tutorial"')
 })

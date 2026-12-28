@@ -22,6 +22,12 @@ export default defineConfig({
         '@keyframes progress { from { transform: translateX(-100%) } to { transform: translateX(250%) } }'
     },
     {
+      // Rebased PRs lift off the stack and land on the new base. New lines and results fade in.
+      getCSS: () =>
+        `@keyframes rebase { from { opacity: 0.3; transform: translateY(-0.75rem) } }
+        @keyframes appear { from { opacity: 0; transform: translateY(0.25rem) } }`
+    },
+    {
       // The page background sits on `html`, so overscroll and the browser's own UI match it in dark mode.
       getCSS: ({ theme }) =>
         `html { color-scheme: light dark; background: ${theme.colors.white} }

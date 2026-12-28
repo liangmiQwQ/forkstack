@@ -5,7 +5,7 @@ import { GitHubIcon } from '../icons/github.tsx'
 import { PrList } from './stack.tsx'
 
 // In display order, with the first branch to merge at the bottom.
-const STACK = [
+export const STACK = [
   {
     number: 186,
     branch: 'plugin-docs',
@@ -189,7 +189,14 @@ export function MergeExample() {
       <div className='p-3'>
         <PrList baseRef='main'>
           {STACK.map((pr, index) => (
-            <ExampleRow key={pr.number} pr={pr} merged={index >= remaining} next={pr === next} />
+            <ExampleRow
+              // A new key replays the rebase animation on the PRs that are still open.
+              key={index < remaining ? `${pr.number}-${merged}` : pr.number}
+              pr={pr}
+              merged={index >= remaining}
+              rebased={merged > 0 && index < remaining}
+              next={pr === next}
+            />
           ))}
         </PrList>
       </div>
@@ -215,14 +222,16 @@ const MERGE_STEPS = ['Try a merge.', '2 PRs rebased.', '1 PR rebased.', 'Stack m
 function ExampleRow({
   pr,
   merged,
+  rebased,
   next
 }: {
   pr: (typeof STACK)[number]
   merged: boolean
+  rebased: boolean
   next: boolean
 }) {
   return (
-    <li className='flex gap-1'>
+    <li className={`flex gap-1 ${rebased ? 'motion-safe:animate-[rebase_0.5s_ease-out]' : ''}`}>
       <span className='flex w-6 shrink-0 flex-col items-center gap-1 pt-2.5 pb-0.5'>
         <span
           className={

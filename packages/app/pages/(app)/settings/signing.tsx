@@ -1,4 +1,4 @@
-import { Form, useForm } from '@void/react'
+import { Form, Link, useForm } from '@void/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -16,7 +16,17 @@ export default function SigningSettingsPage({
     <div className='flex flex-col gap-6'>
       <Section
         title='Signing key'
-        description='Web rebases drop signatures. A key here signs the new commits as you. forkstack rebase uses your own git setup.'
+        description={
+          <>
+            Web rebases drop signatures. A key here signs the new commits as you.{' '}
+            <Link
+              href='/tutorial/signing'
+              className='whitespace-nowrap text-current underline underline-offset-4'
+            >
+              Do I need one?
+            </Link>
+          </>
+        }
       >
         {!configured && (
           <p className='text-sm text-neutral-500'>
@@ -171,7 +181,7 @@ function Section({
   children
 }: {
   title: string
-  description?: string
+  description?: ReactNode
   children: ReactNode
 }) {
   return (
