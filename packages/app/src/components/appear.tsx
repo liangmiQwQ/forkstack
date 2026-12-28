@@ -15,7 +15,6 @@ export function Appear({
   return (
     <div
       className={`motion-safe:animate-[appear_0.3s_ease-out_backwards] ${className}`}
-      // oxlint-disable-next-line react-perf/jsx-no-new-object-as-prop -- the React Compiler memoizes it.
       style={{ animationDelay: `${index * DELAY_MS}ms` }}
     >
       {children}
