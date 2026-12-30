@@ -2,7 +2,8 @@ import { Link } from '@void/react'
 import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
-import { SetupCommands } from '../src/components/setup-commands.tsx'
+import { CLI_SETUP_COMMANDS } from '../src/cli-setup.ts'
+import { Commands } from '../src/components/commands.tsx'
 import { MergeExample, ReviewExample, StackDiagram } from '../src/components/stack-example.tsx'
 import { GitHubIcon } from '../src/icons/github.tsx'
 
@@ -160,6 +161,11 @@ function MergeSection() {
   )
 }
 
+const FIRST_STACK_COMMANDS = [
+  ...CLI_SETUP_COMMANDS,
+  { label: 'Submit your stack', command: 'gh forkstack submit' }
+]
+
 function SetupSection() {
   return (
     <FeatureSection>
@@ -180,7 +186,7 @@ function SetupSection() {
           </Link>
         </div>
       </div>
-      <SetupCommands />
+      <Commands commands={FIRST_STACK_COMMANDS} />
     </FeatureSection>
   )
 }

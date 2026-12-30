@@ -4,7 +4,7 @@ import { auth } from 'void/client'
 import { GitHubIcon } from '../src/icons/github.tsx'
 import type { Props } from './login.server.ts'
 
-export default function LoginPage({ error, next }: Props) {
+export default function LoginPage({ error, next, newUserNext }: Props) {
   const [pending, setPending] = useState(false)
 
   function signIn() {
@@ -12,6 +12,7 @@ export default function LoginPage({ error, next }: Props) {
     void auth.signIn.social({
       provider: 'github',
       callbackURL: next,
+      newUserCallbackURL: newUserNext,
       errorCallbackURL: `/login?next=${encodeURIComponent(next)}`
     })
   }

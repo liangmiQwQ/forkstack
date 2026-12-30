@@ -11,8 +11,6 @@ But what about contributors working from forks? That is how forkstack was born: 
 
 ## Getting started
 
-Try the [interactive tutorial](https://forkstack.dev/tutorial) with a sample stack. No sign-in required.
-
 Visit [forkstack.dev](https://forkstack.dev) to get started. If you're new to stacked PRs, the [overview](https://forkstack.dev/docs) explains how they work across forks.
 
 - **[For contributors](https://forkstack.dev/docs/contributing)** — Set up forkstack, submit your first stack and update it as you get feedback.

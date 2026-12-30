@@ -56,6 +56,17 @@ export async function approveLogin(id: string, userId: string): Promise<boolean>
   return login?.userId === userId
 }
 
+/** Whether the user approved a login that the CLI hasn't collected its token for yet. It asks every two seconds. */
+export async function hasApprovedLogin(userId: string): Promise<boolean> {
+  const live = gt(cliLoginTable.expiresAt, new Date())
+  const login = await db
+    .select({ id: cliLoginTable.id })
+    .from(cliLoginTable)
+    .where(and(eq(cliLoginTable.userId, userId), live))
+    .get()
+  return login !== undefined
+}
+
 // Only the CLI holds the secret, so the link opened in the browser can't collect the token.
 // The delete is the consume step, so two polls can't both receive a token, and an expired or unused login stays put.
 // Returns the user once, `null` while still waiting, and `undefined` when the login is gone or the secret is wrong.

@@ -53,6 +53,15 @@ export async function issueToken(userId: string): Promise<string> {
   return token
 }
 
+export async function hasCliToken(userId: string): Promise<boolean> {
+  const token = await db
+    .select({ userId: cliTokenTable.userId })
+    .from(cliTokenTable)
+    .where(eq(cliTokenTable.userId, userId))
+    .get()
+  return token !== undefined
+}
+
 // Signs the CLI out on every machine, without deleting the account or its GitHub grant.
 export async function revokeCliTokens(userId: string): Promise<void> {
   await db.delete(cliTokenTable).where(eq(cliTokenTable.userId, userId))

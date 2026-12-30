@@ -9,8 +9,6 @@ A stack is a chain of pull requests where each one builds on the one below it. A
 
 [GitHub's stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) need every branch in the same repository. forkstack brings stacks to contributors whose branches live in a fork.
 
-New here? The [interactive tutorial](/tutorial) walks you through a sample stack, from the first branch to the last merge.
-
 ## Why a stack from a fork looks different
 
 A PR from a fork can only target a branch of the upstream repository, such as `main`. It can't target the contributor's branch below it, since that branch lives in the fork. So every PR in the stack targets `main`, and GitHub's diff of a PR also contains the changes of every PR below it.

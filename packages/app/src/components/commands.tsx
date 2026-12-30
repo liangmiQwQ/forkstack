@@ -1,15 +1,12 @@
 import { useState } from 'react'
 
-/** The commands that take a new contributor to a first stack, each with a copy button. */
-export function SetupCommands() {
+/** Shell commands to run in order, each with a copy button. */
+export function Commands({ commands }: { commands: { label: string; command: string }[] }) {
   return (
     <div className='card flex min-w-0 flex-col gap-5 bg-neutral-950 p-5 font-mono text-[0.8125rem] text-neutral-100 sm:p-6 sm:text-sm'>
-      <Command
-        label='Install with GitHub CLI'
-        command='gh extension install liangmiQwQ/gh-forkstack'
-      />
-      <Command label='Sign in once' command='gh forkstack login' />
-      <Command label='Submit your stack' command='gh forkstack submit' />
+      {commands.map(({ label, command }) => (
+        <Command key={command} label={label} command={command} />
+      ))}
     </div>
   )
 }
