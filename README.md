@@ -1,54 +1,57 @@
-# forkstack
+# forkstack 🥞
 
 [GitHub's native stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs#where-can-you-use-stacked-pull-requests) require all branches to be in the same repository.
 
 But what about contributors working from forks? That is how forkstack was born: **To bring stacked PRs from forks to upstream repositories**.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/stack-dark.svg">
-  <img alt="Branches stacked in your fork become linked pull requests upstream with forkstack submit" src="./.github/assets/stack-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/pr-comment-dark.png">
+  <img alt="A forkstack comment on GitHub showing a stack of pull requests and review controls." src="./.github/assets/pr-comment-light.png">
 </picture>
 
 ## Getting started
 
-Sign in at [forkstack.dev](https://forkstack.dev/login) and read [Getting started](https://forkstack.dev/docs) for how stacks from forks work. Then pick the guide for your role:
+Visit [forkstack.dev](https://forkstack.dev) to get started. If you're new to stacked PRs, the [overview](https://forkstack.dev/docs) explains how they work across forks.
 
-- **[Contributing](https://forkstack.dev/docs/contributing)**: build a stack in your fork and open it upstream.
-- **[For maintainers](https://forkstack.dev/docs/maintainers)**: review, merge and rebase a stack of PRs from a fork.
+- **[For contributors](https://forkstack.dev/docs/contributing)** — Set up forkstack, submit your first stack and update it as you get feedback.
+- **[For maintainers](https://forkstack.dev/docs/maintainers)** — Learn how to review a stack, when to merge each PR and who can rebase it.
 
-If you work with a coding agent, install the [stacked-prs skill](./skills/stacked-prs/SKILL.md) so it knows when to split work into a stack and which commands to run.
+You can also install forkstack CLI to make the workflow easier:
+
+```sh
+# gh forkstack
+gh extension install liangmiQwQ/gh-forkstack
+
+# or as npm package
+npm install -g forkstack
+```
+
+## How it works
+
+Say you're adding plugins to a parser. You refactor the parser on one branch, build plugin support on top of it, then branch again to write the docs. forkstack opens one PR per branch, all targeting the same upstream branch.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/stack-dark.svg">
+  <img alt="Three branches in your fork become upstream PRs for a parser refactor (#184), plugin support (#185) and plugin docs (#186)." src="./.github/assets/stack-light.svg">
+</picture>
+
+A comment on each PR shows the merge order and links to a diff of just that PR's changes. That way, someone reviewing the docs can skip the entire parser refactor.
+
+Once the refactor merges, forkstack automatically rebases the other two branches on GitHub. Maintainers don't need to install anything.
+
+## Coding agents
+
+The [stacked-prs skill](./skills/stacked-prs/SKILL.md) helps your agent split a change into PRs, write each description and apply review feedback to the right branch.
 
 ```sh
 npx skills add liangmiQwQ/forkstack
 ```
 
-## Features
+## Support forkstack
 
-- **Visible order.** Every PR in the stack gets a comment listing the stack bottom to top, with the live state, checks and review of each PR.
-- **Review one PR at a time.** The comment links to a diff with only the changes that PR adds, instead of GitHub's diff, which also holds every PR below it.
-- **Restack after merges.** When the bottom PR merges, forkstack rebases the rest of the stack onto `main` on GitHub, so the next PR is ready to merge.
-- **Just git.** A stack is branches built on top of each other. `forkstack submit` pushes them to your fork, opens the upstream PRs and links them.
-- **Nothing to install upstream.** Maintainers review and merge as they always do, with any merge method.
+I maintain forkstack alongside my studies. If you find it useful, [sponsoring me](https://github.com/sponsors/liangmiQwQ) helps cover hosting costs and the time I spend on the project.
 
-## Why not just let your agent restack everything?
-
-Sure, an agent can rebase your branches and force-push them once. But keeping a stack in shape until the last PR merges takes more than that.
-
-Merges don't wait for your agent. Each time the bottom PR merges, the rest of the stack needs a rebase, and an agent only acts when you ask, so you end up watching upstream and prompting it after every merge. forkstack restacks on GitHub as soon as the merge lands, even when your machine is off.
-
-Without a CLI, the agent also works out the rebase and push commands from scratch on each run, and one wrong `--onto` or force-push can drop commits. `forkstack submit` and `forkstack sync` run the same steps every time, so the agent only has to call them.
-
-Rebasing only fixes your side, too. Upstream still sees PRs that all target `main`, with nothing telling reviewers the order, and each diff full of changes from the PRs below it. forkstack shows the stack on every PR and gives each PR a diff of its own changes.
-
-The comment on each PR holds a hidden note for AI agents. A reviewing agent learns which commits belong to that PR, and a coding agent learns which branch each change goes to.
-
-## Sponsor
-
-The project is free to use, but cloud assets still cost quite a lot to implement some of the features.
-
-Personally, I also need to dedicate a significant amount of time outside of school to maintaining this project as an ungraduated student.
-
-If you find forkstack useful, please consider [sponsoring me](https://github.com/sponsors/liangmiQwQ).
+Want to contribute code? See the [contributing guide](./CONTRIBUTING.md).
 
 ## License
 
