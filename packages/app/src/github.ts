@@ -24,6 +24,14 @@ const PR_FIELDS = /* GraphQL */ `
     mergedAt
     isDraft
     reviewDecision
+    latestOpinionatedReviews(first: 100, writersOnly: true) {
+      nodes {
+        state
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
     updatedAt
     comments {
       totalCount
@@ -254,6 +262,10 @@ interface PullRequestNode {
   mergedAt: string | null
   isDraft: boolean
   reviewDecision: PullRequest['reviewDecision']
+  latestOpinionatedReviews: {
+    nodes: { state: string }[]
+    pageInfo: { hasNextPage: boolean }
+  } | null
   updatedAt: string
   comments: { totalCount: number }
   baseRepository: { nameWithOwner: string }
@@ -586,11 +598,28 @@ function toPullRequest(node: PullRequestNode): PullRequest {
     state: node.state,
     mergedAt: node.mergedAt,
     isDraft: node.isDraft,
-    reviewDecision: node.reviewDecision,
+    reviewDecision: node.reviewDecision ?? writerDecision(node.latestOpinionatedReviews),
     updatedAt: node.updatedAt,
     comments: node.comments.totalCount,
     checks: toChecks(node.lastCommit.nodes[0]?.commit.statusCheckRollup?.state)
   }
+}
+
+// GitHub can show approvals from writers even when the PR has no overall review decision.
+function writerDecision(
+  reviews: PullRequestNode['latestOpinionatedReviews']
+): PullRequest['reviewDecision'] {
+  if (!reviews) {
+    return null
+  }
+  if (reviews.nodes.some(review => review.state === 'CHANGES_REQUESTED')) {
+    return 'CHANGES_REQUESTED'
+  }
+  // An unseen reviewer could still be requesting changes.
+  if (!reviews.pageInfo.hasNextPage && reviews.nodes.some(review => review.state === 'APPROVED')) {
+    return 'APPROVED'
+  }
+  return null
 }
 
 function requiresSignatures(baseRef: NonNullable<RestackNode['baseRef']>) {
