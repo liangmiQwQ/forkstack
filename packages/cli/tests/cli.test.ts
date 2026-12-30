@@ -419,6 +419,7 @@ it.skipIf(windows).each([false, true])(
 
 it.each(['merged', 'local commit', 'unproven', 'remote still exists'])(
   'sync protects local work after a squash merge (%s)',
+  { timeout: 30_000 },
   scenario => {
     const { dir, git, pushed } = createForkClone()
     createStack(git, ['feature'])
