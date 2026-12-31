@@ -183,6 +183,7 @@ async function finish(state: RebaseState) {
   await git(
     'push',
     '--quiet',
+    '--atomic',
     ...refs.map(({ ref, pushedOid }) => `--force-with-lease=refs/heads/${ref}:${pushedOid}`),
     state.forkRemote,
     ...refs.map(({ ref }) => `refs/heads/${ref}:refs/heads/${ref}`)

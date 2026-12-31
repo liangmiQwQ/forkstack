@@ -294,7 +294,7 @@ it.skipIf(windows).each([
 )
 
 it.skipIf(windows).each([false, true])(
-  'refuses to overwrite a concurrent push after a rebase conflict (fetch: %s)',
+  'leaves the entire fork stack unchanged after a concurrent push during a rebase conflict (fetch: %s)',
   { timeout: 30_000 },
   fetch => {
     const { dir, git, commit, rebase, pushed } = createForkClone()
@@ -305,6 +305,7 @@ it.skipIf(windows).each([false, true])(
     git('checkout', '--quiet', '-b', 'child')
     commit('child', 'child')
     git('push', '--quiet', 'origin', 'main', 'parent', 'child')
+    const oldParent = git('rev-parse', 'parent')
     const oldChild = git('rev-parse', 'child')
     git('checkout', '--quiet', 'main')
     commit('shared', 'trunk')
@@ -340,6 +341,7 @@ it.skipIf(windows).each([false, true])(
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('stale info')
     expect(pushed('rev-parse', 'child')).toBe(otherHead)
+    expect(pushed('rev-parse', 'parent')).toBe(oldParent)
     expect(git('branch', '--show-current')).toBe('child')
     expect(git('show', 'child:child')).toBe('child')
     expect(git('show', 'child:shared')).toBe('resolved')
