@@ -10,6 +10,7 @@ import { chooseStack } from '../src/local-stack.ts'
 import type { LocalBranch } from '../src/local-stack.ts'
 
 const bin = fileURLToPath(new URL('../bin/forkstack.mjs', import.meta.url))
+const windows = process.platform === 'win32'
 
 // Runs the built binary, so `build` must run before `test`, like CI does.
 function run(args: string[], options: { cwd?: string; env?: Record<string, string> } = {}) {
@@ -65,7 +66,10 @@ it('prints usage with --help', () => {
   expect(stdout).toContain('view')
 })
 
-it('moves up the stack that git ancestry shows, without GitHub', () => {
+// Creating a stack and running Git for each branch can take over five seconds on Windows CI.
+const upOptions = windows ? { timeout: 30_000 } : {}
+
+it('moves up the stack that git ancestry shows, without GitHub', upOptions, () => {
   const { dir, git } = createClone()
   createStack(git, ['first', 'second', 'third'])
   git('checkout', '--quiet', 'first')
@@ -75,22 +79,26 @@ it('moves up the stack that git ancestry shows, without GitHub', () => {
   expect(git('branch', '--show-current')).toBe('second')
 })
 
-it('moves up after a new commit on a lower branch, though the branch above was created at its old head', () => {
-  const { dir, git } = createClone()
-  createStack(git, ['first', 'second', 'third'])
-  git('checkout', '--quiet', 'second')
-  git('commit', '--allow-empty', '--message', 'second, again')
+it(
+  'moves up after a new commit on a lower branch, though the branch above was created at its old head',
+  upOptions,
+  () => {
+    const { dir, git } = createClone()
+    createStack(git, ['first', 'second', 'third'])
+    git('checkout', '--quiet', 'second')
+    git('commit', '--allow-empty', '--message', 'second, again')
 
-  const { status, stderr } = run(['up'], {
-    cwd: dir,
-    env: { GH_PATH: join(tmpdir(), 'missing-gh') }
-  })
-  expect(stderr).toBe('')
-  expect(status).toBe(0)
-  expect(git('branch', '--show-current')).toBe('third')
-})
+    const { status, stderr } = run(['up'], {
+      cwd: dir,
+      env: { GH_PATH: join(tmpdir(), 'missing-gh') }
+    })
+    expect(stderr).toBe('')
+    expect(status).toBe(0)
+    expect(git('branch', '--show-current')).toBe('third')
+  }
+)
 
-it('moves up past a leftover branch that still contains an older head', () => {
+it('moves up past a leftover branch that still contains an older head', upOptions, () => {
   const { dir, git } = createClone()
   commitTrunk(git)
   git('checkout', '--quiet', '-b', 'layer-1')
@@ -139,9 +147,6 @@ it('asks to install gh when the gh in GH_PATH does not exist', () => {
   expect(stderr).toContain('https://cli.github.com')
 })
 
-// Git for Windows runs `sh` to push to or fetch from a local repository, and that `sh` crashes on the CI runner, so these tests skip Windows.
-const windows = process.platform === 'win32'
-
 // A clone whose fork is a local bare repository, so the test can read what was pushed.
 // `GH_PATH` runs node on a script named `api`, which answers `gh api graphql` with no pull requests.
 function createForkClone() {
@@ -169,6 +174,7 @@ function createForkClone() {
   return { dir, git, commit, rebase, pushed }
 }
 
+// Git for Windows runs `sh` to push to or fetch from a local repository, and that `sh` crashes on the CI runner, so these tests skip Windows.
 it.skipIf(windows).each([
   { parentMoves: false, files: 'child-1\nchild-2\nparent-1\nparent-2' },
   { parentMoves: true, files: 'child-1\nchild-2\nparent-1\nparent-2\nparent-3' }
