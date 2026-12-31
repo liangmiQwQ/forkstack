@@ -175,7 +175,7 @@ const crawler = new Hono().get('/stacks/:id', async c => {
 async function previewUrls() {
   const response = await crawler.request('/stacks/shared')
   expect(response.status).toBe(200)
-  return response.json<{ og: string; twitter: string; twitterTitle: string }>()
+  return response.json() as Promise<{ og: string; twitter: string; twitterTitle: string }>
 }
 
 it('refreshes both preview layouts as the stack merges, even with a stale snapshot', async () => {

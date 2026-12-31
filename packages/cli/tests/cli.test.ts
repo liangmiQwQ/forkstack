@@ -14,7 +14,6 @@ const windows = process.platform === 'win32'
 
 // Runs the built binary, so `build` must run before `test`, like CI does.
 function run(args: string[], options: { cwd?: string; env?: Record<string, string> } = {}) {
-  // oxlint-disable-next-line node/no-sync -- blocking is fine in a test
   return spawnSync(process.execPath, [bin, ...args], {
     encoding: 'utf8',
     cwd: options.cwd,
@@ -24,10 +23,8 @@ function run(args: string[], options: { cwd?: string; env?: Record<string, strin
 
 // A clone of a fork, with the remotes `gh repo fork` sets up.
 function createClone() {
-  // oxlint-disable-next-line node/no-sync -- blocking is fine in a test
   const dir = mkdtempSync(join(tmpdir(), 'forkstack-'))
   const git = (...args: string[]) =>
-    // oxlint-disable-next-line node/no-sync -- blocking is fine in a test
     spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], {
       cwd: dir,
       encoding: 'utf8'
@@ -157,14 +154,12 @@ function createForkClone() {
   git('remote', 'set-url', 'upstream', pathToFileURL(fork).href)
   git('config', 'user.name', 'test')
   git('config', 'user.email', 'test@example.com')
-  // oxlint-disable-next-line node/no-sync -- blocking is fine in a test
   writeFileSync(
     join(dir, 'api'),
     `process.stdin.resume(); process.stdin.on('end', () => console.log('{"data":{"repository":{"pullRequests":{"nodes":[]}}}}'))`
   )
 
   const commit = (file: string, contents: string) => {
-    // oxlint-disable-next-line node/no-sync -- blocking is fine in a test
     writeFileSync(join(dir, file), contents)
     git('add', file)
     git('commit', '--quiet', '--message', `${file}: ${contents}`)
@@ -336,7 +331,6 @@ it.skipIf(windows).each([false, true])(
     if (fetch) {
       git('fetch', '--quiet', 'origin')
     }
-    // oxlint-disable-next-line node/no-sync -- blocking is fine in a test
     writeFileSync(join(dir, 'shared'), 'resolved')
     git('add', 'shared')
 
@@ -455,7 +449,6 @@ it.each(['merged', 'local commit', 'unproven', 'remote still exists'])(
       },
       { headRefOid: local, state: 'MERGED', headRepository: { nameWithOwner: 'me/repo' } }
     ]
-    // oxlint-disable-next-line node/no-sync -- use the same gh stub as the rebase tests
     writeFileSync(
       join(dir, 'api'),
       `

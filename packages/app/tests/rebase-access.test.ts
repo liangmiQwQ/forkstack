@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vite-plus/test'
 import type { CloudContext } from 'void'
 
 import { GITHUB_SIGN_IN_REJECTED } from '../src/github-sign-in.ts'
+import type * as Github from '../src/github.ts'
 import { findRebasableStack } from '../src/rebase-access.ts'
 import type { StoredStack } from '../src/stack.ts'
 
@@ -25,8 +26,8 @@ vi.mock('void/kv', () => ({
 }))
 vi.mock('../src/account.ts', () => ({ getGithubToken: () => Promise.resolve('maintainer grant') }))
 vi.mock('../src/stack.ts', () => ({ getStack: () => Promise.resolve(STACK) }))
-vi.mock(import('../src/github.ts'), async original => ({
-  ...(await original()),
+vi.mock('../src/github.ts', async (original): Promise<typeof Github> => ({
+  ...(await original<typeof Github>()),
   fetchMaintainerEdits: () => Promise.resolve([{ state: 'OPEN', maintainerCanModify: true }]),
   fetchViewerPermission: () => github.permission()
 }))

@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test'
 
 import { actions as settings } from '../pages/(app)/settings/signing.server.ts'
 import { actions } from '../pages/(app)/stacks/[id]/restack.server.ts'
+import type * as Github from '../src/github.ts'
 import { readRestackStatus, restackIfMerged, runRestack } from '../src/restack-job.ts'
 import type { RestackJob } from '../src/restack-job.ts'
 import { createSigningKey } from '../src/signing-key.ts'
@@ -32,8 +33,8 @@ vi.mock('../src/account.ts', () => ({
   readGithubToken: () => 'token',
   getGithubToken: () => 'token'
 }))
-vi.mock(import('../src/github.ts'), async original => ({
-  ...(await original()),
+vi.mock('../src/github.ts', async (original): Promise<typeof Github> => ({
+  ...(await original<typeof Github>()),
   fetchViewerPermission: () => Promise.resolve('WRITE'),
   fetchMaintainerEdits: () => Promise.resolve([{ state: 'OPEN', maintainerCanModify: true }]),
   fetchRestackState: (_token, [bottom, top]) =>

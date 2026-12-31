@@ -23,8 +23,8 @@ vi.mock('void/queues', () => ({
   queues: { 'extras-pr': { send: sendPr }, 'extras-scan': { send: sendScan } }
 }))
 vi.mock('../src/account.ts', () => ({ readGithubToken: () => Promise.resolve('token') }))
-vi.mock(import('../src/extras-github.ts'), async original => ({
-  ...(await original()),
+vi.mock('../src/extras-github.ts', async original => ({
+  ...(await original<object>()),
   searchMergedPrs: vi.fn<typeof searchMergedPrs>()
 }))
 

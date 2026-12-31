@@ -17,8 +17,8 @@ import { sqlite } from './extras-db.ts'
 vi.mock('void/db', () => import('./extras-db.ts'))
 vi.mock('void/queues', () => ({ queues: {} }))
 vi.mock('../src/account.ts', () => ({ readGithubToken: () => Promise.resolve('token') }))
-vi.mock(import('../src/extras-github.ts'), async original => ({
-  ...(await original()),
+vi.mock('../src/extras-github.ts', async original => ({
+  ...(await original<object>()),
   fetchExtrasPr: vi.fn<typeof fetchExtrasPr>()
 }))
 
