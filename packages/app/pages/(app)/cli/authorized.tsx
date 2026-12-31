@@ -8,7 +8,7 @@ export default function CliAuthorizedPage() {
       <p className='text-sm text-neutral-500'>Go back to your terminal. You can close this tab.</p>
       <p className='text-sm text-neutral-500'>
         New here?{' '}
-        <Link href='/onboarding/agent' className='text-current underline underline-offset-4'>
+        <Link href='/onboarding/skill' className='text-current underline underline-offset-4'>
           Finish your setup
         </Link>
       </p>

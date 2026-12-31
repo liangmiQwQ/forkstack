@@ -250,7 +250,7 @@ function EmptyState({ showOnboarding }: Pick<Props, 'showOnboarding'>) {
             <span className='i-lucide-search' />
             Find stacks
           </Link>
-          <Link href='/onboarding' className='btn-outline'>
+          <Link href='/onboarding/cli' className='btn-outline'>
             <span className='i-lucide-settings-2' />
             Set up forkstack
           </Link>

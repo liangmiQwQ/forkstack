@@ -10,5 +10,5 @@ export function readNext(next: string | undefined, requestUrl: string) {
 
 /** Where a new account goes after its first sign-in. Someone who came for a certain page, such as to authorize the CLI, still gets it. */
 export function readNewUserNext(next: string) {
-  return next === DEFAULT_NEXT ? '/onboarding' : next
+  return next === DEFAULT_NEXT ? '/onboarding/cli' : next
 }

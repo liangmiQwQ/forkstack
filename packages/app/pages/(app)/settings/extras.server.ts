@@ -5,14 +5,9 @@ import type { InferProps } from 'void'
 import { requireAuth } from 'void/auth'
 
 import { getGithubToken } from '../../../src/account.ts'
-import { fetchForkMetadata, fetchViewerForks } from '../../../src/extras-github.ts'
-import {
-  addExtrasFork,
-  findExtrasFork,
-  listExtrasForks,
-  setExtrasFeature
-} from '../../../src/extras-settings.ts'
-import type { ExtrasFork } from '../../../src/extras-settings.ts'
+import { fetchForkMetadata } from '../../../src/extras-github.ts'
+import { addExtrasFork, findExtrasFork, setExtrasFeature } from '../../../src/extras-settings.ts'
+import { publicFork, readForkExtras } from '../../../src/fork-extras.ts'
 import { withGithubSignIn } from '../../../src/github-sign-in.ts'
 import { canWrite } from '../../../src/github.ts'
 
@@ -20,23 +15,7 @@ export type Props = InferProps<typeof loader>
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login' })
-  const token = await getGithubToken(c, user.id)
-  const [forks, viewerForks] = await Promise.all([
-    listExtrasForks(user.id),
-    withGithubSignIn(fetchViewerForks(token)).catch(error => {
-      if (error instanceof HTTPException && error.status === 401) {
-        throw error
-      }
-      // Saved settings still work if GitHub cannot offer the picker. A fork can always be added by name.
-      return []
-    })
-  ])
-  return {
-    forks: forks.map(publicFork),
-    availableForks: viewerForks
-      .filter(fork => canWrite(fork.viewerPermission))
-      .map(fork => fork.nameWithOwner)
-  }
+  return readForkExtras(c, user.id)
 })
 
 const addFork = defineHandler.withValidator({
@@ -94,14 +73,6 @@ const setFeature = defineHandler.withValidator({
 export const actions = {
   addFork: definePageAction(addFork, { reload: false }),
   setFeature: definePageAction(setFeature, { reload: false })
-}
-
-function publicFork(fork: ExtrasFork) {
-  return {
-    fork: fork.fork,
-    deleteMergedBranch: fork.deleteEnabledAt !== null,
-    syncDefaultBranch: fork.syncEnabledAt !== null
-  }
 }
 
 function normalizeFork(value: string): string {

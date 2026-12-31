@@ -1,0 +1,269 @@
+.setup-stack {
+  --width: 7rem;
+  --open-gap: 3rem;
+  --gap: var(--open-gap);
+  --surface: #fff;
+  --edge: #d4d4d4;
+  --side: #e5e5e5;
+  --skipped: #d4d4d4;
+  --skipped-side: #a3a3a3;
+  --ink: #171717;
+  position: relative;
+  width: var(--width);
+  height: calc(var(--width) * 0.62 + var(--open-gap) * (var(--count) - 1));
+  /* Leaves room for the labels, so the layers and labels are centered together. */
+  translate: -2.5rem;
+  transition: translate 0.7s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+.setup-stack-closed {
+  --gap: 1.25rem;
+  translate: 0;
+}
+
+/* The layers move away from the middle of the stack. */
+.setup-layer {
+  --offset: calc(((var(--count) - 1) / 2 - var(--index)) * var(--gap));
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  margin-top: calc(var(--width) * -0.31);
+  translate: 0 var(--offset);
+  transition: translate 0.7s cubic-bezier(0.3, 1.2, 0.5, 1) calc(var(--index) * 60ms);
+  animation: setup-drop 0.7s cubic-bezier(0.3, 1.2, 0.5, 1) calc(var(--index) * 140ms + 100ms)
+    backwards;
+}
+
+.setup-layer > a {
+  display: block;
+  outline: none;
+}
+
+.setup-plate {
+  position: relative;
+  display: block;
+}
+
+.setup-plate svg {
+  display: block;
+  overflow: visible;
+}
+
+.setup-side,
+.setup-face {
+  transition: fill 0.4s;
+}
+
+.setup-side {
+  fill: var(--side);
+}
+
+.setup-face {
+  fill: var(--surface);
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  transition-property: fill, stroke;
+}
+
+.setup-ripple {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  opacity: 0;
+}
+
+/* Lies flat on the layer, with the numbers of `FACE`. */
+.setup-icon {
+  position: absolute;
+  inset: 0 0 12%;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--width) * 0.22);
+  color: #a3a3a3;
+  transform: matrix(0.87, 0.46, -0.87, 0.46, 0, 0);
+  transition: color 0.4s;
+}
+
+.setup-label {
+  position: absolute;
+  top: 44%;
+  left: calc(100% + 0.75rem);
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #737373;
+  border-radius: 0.25rem;
+  translate: 0 -50%;
+  transition:
+    opacity 0.3s,
+    color 0.3s;
+}
+
+.setup-layer > a:hover .setup-label,
+.setup-layer[data-current='true'] .setup-label,
+.setup-layer[data-done='true'] .setup-label {
+  color: var(--ink);
+}
+
+.setup-label > [class*='i-lucide-check'] {
+  color: #15803d;
+}
+
+.setup-layer > a:focus-visible .setup-label {
+  opacity: 1;
+  outline: 2px solid #737373;
+  outline-offset: 4px;
+}
+
+.setup-stack-closed .setup-label {
+  opacity: 0;
+}
+
+.setup-layer[data-current='true'] .setup-face {
+  stroke: var(--ink);
+}
+
+.setup-layer[data-current='true'] .setup-icon {
+  color: var(--ink);
+}
+
+/* The layer of the current step floats until the step is done. */
+.setup-layer[data-current='true'][data-done='false'] .setup-plate {
+  animation: setup-float 2.8s ease-in-out infinite;
+}
+
+.setup-layer[data-skipped='true'] .setup-face {
+  fill: var(--skipped);
+  stroke: var(--skipped);
+}
+
+.setup-layer[data-skipped='true'] .setup-side {
+  fill: var(--skipped-side);
+}
+
+.setup-layer[data-skipped='true'] .setup-icon {
+  color: #fff;
+}
+
+.setup-layer[data-done='true'] .setup-face {
+  fill: currentcolor;
+  stroke: currentcolor;
+}
+
+.setup-layer[data-done='true'] .setup-side {
+  fill: color-mix(in oklab, currentcolor, black 28%);
+}
+
+.setup-layer[data-done='true'] .setup-icon {
+  color: #fff;
+}
+
+.setup-layer[data-done='true'][data-current='true'] .setup-plate {
+  animation: setup-land 0.6s cubic-bezier(0.4, 0, 0.3, 1);
+}
+
+.setup-layer[data-done='true'][data-current='true'] .setup-ripple {
+  animation: setup-ripple 0.9s ease-out 0.3s;
+}
+
+.setup-panel {
+  view-transition-name: setup-panel;
+  background: radial-gradient(circle, rgb(115 115 115 / 22%) 0.8px, transparent 1px) center / 16px
+    16px;
+}
+
+/* The panel stays on screen between steps, so only its layers move. */
+::view-transition-old(setup-panel) {
+  display: none;
+}
+
+::view-transition-old(setup-panel):only-child {
+  display: block;
+}
+
+::view-transition-new(setup-panel) {
+  animation: none;
+}
+
+@keyframes setup-drop {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--offset) - 6rem);
+  }
+}
+
+@keyframes setup-float {
+  50% {
+    translate: 0 -0.5rem;
+  }
+}
+
+@keyframes setup-land {
+  0% {
+    translate: 0 -1.25rem;
+  }
+
+  55% {
+    translate: 0 0.375rem;
+  }
+}
+
+@keyframes setup-ripple {
+  from {
+    opacity: 0.7;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1.45;
+  }
+}
+
+@media (width >= 64rem) {
+  .setup-stack {
+    --width: 14rem;
+    --open-gap: 6.25rem;
+    translate: -3rem;
+  }
+
+  .setup-stack-closed {
+    --gap: 2.5rem;
+    translate: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .setup-stack {
+    --surface: #262626;
+    --edge: #525252;
+    --side: #171717;
+    --skipped: #525252;
+    --skipped-side: #333;
+    --ink: #f5f5f5;
+  }
+
+  .setup-icon {
+    color: #737373;
+  }
+
+  .setup-label {
+    color: #a3a3a3;
+  }
+
+  .setup-label > [class*='i-lucide-check'] {
+    color: #4ade80;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-stack,
+  .setup-stack * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

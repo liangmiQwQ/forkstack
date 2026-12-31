@@ -1,8 +1,3 @@
-import { defineHandler, defineHead } from 'void'
-import { requireAuth } from 'void/auth'
+import { defineHandler } from 'void'
 
-export const loader = defineHandler(c => {
-  requireAuth(c, { throwRedirect: '/login?next=/onboarding' })
-})
-
-export const head = defineHead(() => ({ title: 'Welcome' }))
+export const loader = defineHandler(c => c.redirect('/onboarding/cli'))

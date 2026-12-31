@@ -1,55 +1,28 @@
 import { Link } from '@void/react'
 
-import { OnboardingGuide } from '../../src/components/onboarding-guide.tsx'
-import type { GuideItem } from '../../src/components/onboarding-guide.tsx'
-import { OnboardingHeader } from '../../src/components/setup-step.tsx'
+import { OnboardingHeader, SETUP_STEPS } from '../../src/components/setup-step.tsx'
+import type { Props } from './done.server.ts'
 
-const FIRST_STACK: GuideItem[] = [
-  {
-    icon: 'i-lucide-git-branch-plus',
-    title: 'Branch',
-    text: 'Commit each step on its own branch, on top of the last one.'
-  },
-  {
-    icon: 'i-lucide-layers',
-    title: 'Submit',
-    text: (
-      <>
-        Run <code className='font-mono text-[0.9em]'>gh forkstack submit</code> to open and link the
-        PRs. Run it again after any change.
-      </>
-    )
-  },
-  {
-    icon: 'i-octicon-git-merge-16',
-    title: 'Merge',
-    text: (
-      <>
-        Maintainers merge from the bottom, and forkstack rebases the rest. Run{' '}
-        <code className='font-mono text-[0.9em]'>gh forkstack sync</code> to update your local
-        branches.
-      </>
-    )
-  }
-]
+export default function OnboardingDonePage({ setup }: Props) {
+  const complete = SETUP_STEPS.every(({ key }) => setup[key])
 
-export default function OnboardingDonePage() {
   return (
-    <div className='flex flex-col gap-6'>
-      <OnboardingHeader title='Start your first stack'>
-        You can change your setup in Settings at any time. Here is how a stack goes.
+    <div className='my-auto flex flex-col gap-8'>
+      <OnboardingHeader title='You’re ready'>
+        {complete
+          ? 'You’ve finished the guide. You can change signing and fork options in Settings.'
+          : 'forkstack works without the steps you skipped. Pick one from the stack to go back to it.'}
       </OnboardingHeader>
-      <OnboardingGuide items={FIRST_STACK} />
-      <footer className='mt-4 flex flex-wrap items-center gap-3'>
-        <Link href='/dashboard' className='btn-solid'>
+      <div className='flex flex-wrap items-center gap-3'>
+        <Link href='/dashboard' className='btn-solid px-4 py-2.5'>
           Go to dashboard
           <span className='i-lucide-arrow-right' />
         </Link>
-        <Link href='/stacks/new' className='btn-outline'>
-          <span className='i-lucide-search' />
-          Link PRs I already opened
+        <Link href='/docs' className='btn-outline px-4 py-2.5'>
+          <span className='i-lucide-book-open' />
+          Read the docs
         </Link>
-      </footer>
+      </div>
     </div>
   )
 }

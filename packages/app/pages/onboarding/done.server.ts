@@ -1,8 +1,14 @@
 import { defineHandler, defineHead } from 'void'
+import type { InferProps } from 'void'
 import { requireAuth } from 'void/auth'
 
-export const loader = defineHandler(c => {
-  requireAuth(c, { throwRedirect: '/login?next=/onboarding' })
+import { shareSetup } from '../../src/setup.ts'
+
+export type Props = InferProps<typeof loader>
+
+export const loader = defineHandler(async c => {
+  const user = requireAuth(c, { throwRedirect: '/login?next=/onboarding' })
+  return { setup: await shareSetup(c, user) }
 })
 
-export const head = defineHead(() => ({ title: 'Start your first stack' }))
+export const head = defineHead(() => ({ title: 'You’re ready' }))
