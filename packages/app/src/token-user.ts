@@ -4,7 +4,7 @@ import type { CloudContext } from 'void'
 import { db, eq } from 'void/db'
 
 import { isGithubTokenActive, readGithubToken } from './account.ts'
-import { randomToken, sha256 } from './hash.ts'
+import { sha256 } from './hash.ts'
 
 export interface TokenUser {
   userId: string
@@ -44,22 +44,6 @@ export async function requireActiveGrant(grant: string): Promise<void> {
   if (!(await isGithubTokenActive(grant))) {
     throw signInAgainError()
   }
-}
-
-// Only the hash is kept, so the plaintext token exists only in the CLI that receives it.
-export async function issueToken(userId: string): Promise<string> {
-  const token = randomToken()
-  await db.insert(cliTokenTable).values({ tokenHash: await sha256(token), userId })
-  return token
-}
-
-export async function hasCliToken(userId: string): Promise<boolean> {
-  const token = await db
-    .select({ userId: cliTokenTable.userId })
-    .from(cliTokenTable)
-    .where(eq(cliTokenTable.userId, userId))
-    .get()
-  return token !== undefined
 }
 
 // Signs the CLI out on every machine, without deleting the account or its GitHub grant.

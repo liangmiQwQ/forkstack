@@ -1,5 +1,5 @@
-import { cliLoginTable } from '@schema'
-import { and, db, eq, gt, isNotNull, isNull } from 'void/db'
+import { cliLoginTable, cliTokenTable } from '@schema'
+import { and, db, eq, gt, isNull, sql } from 'void/db'
 
 import { randomToken, sha256 } from './hash.ts'
 
@@ -56,20 +56,24 @@ export async function approveLogin(id: string, userId: string): Promise<boolean>
   return login?.userId === userId
 }
 
-/** Whether the user approved a login that the CLI hasn't collected its token for yet. It asks every two seconds. */
-export async function hasApprovedLogin(userId: string): Promise<boolean> {
+// Read both states in one snapshot so a token exchange can't fall between two queries.
+export async function isCliSignedIn(userId: string): Promise<boolean> {
   const live = gt(cliLoginTable.expiresAt, new Date())
-  const login = await db
+  const approved = db
     .select({ id: cliLoginTable.id })
     .from(cliLoginTable)
     .where(and(eq(cliLoginTable.userId, userId), live))
+  const login = await db
+    .select({ id: cliTokenTable.tokenHash })
+    .from(cliTokenTable)
+    .where(eq(cliTokenTable.userId, userId))
+    .unionAll(approved)
+    .limit(1)
     .get()
   return login !== undefined
 }
 
-// Only the CLI holds the secret, so the link opened in the browser can't collect the token.
-// The delete is the consume step, so two polls can't both receive a token, and an expired or unused login stays put.
-// Returns the user once, `null` while still waiting, and `undefined` when the login is gone or the secret is wrong.
+// Returns the token once, `null` while waiting, and `undefined` for an invalid or expired login.
 export async function takeApprovedLogin(
   id: string,
   secret: string
@@ -84,12 +88,22 @@ export async function takeApprovedLogin(
     return login ? null : undefined
   }
 
-  const approved = isNotNull(cliLoginTable.userId)
-  const consumed = await db
-    .delete(cliLoginTable)
-    .where(and(withSecret, approved))
-    .returning({ userId: cliLoginTable.userId })
-  return consumed[0]?.userId ?? undefined
+  // Only the first poll can insert from the approval, and both changes commit together.
+  const token = randomToken()
+  const approved = and(withSecret, eq(cliLoginTable.userId, login.userId))
+  const grant = db
+    .select({
+      tokenHash: sql`${await sha256(token)}`.as('tokenHash'),
+      userId: cliLoginTable.userId,
+      createdAt: sql`${Date.now()}`.as('createdAt')
+    })
+    .from(cliLoginTable)
+    .where(approved)
+  const [, consumed] = await db.batch([
+    db.insert(cliTokenTable).select(grant),
+    db.delete(cliLoginTable).where(approved).returning({ id: cliLoginTable.id })
+  ])
+  return consumed.length > 0 ? token : undefined
 }
 
 // A login that hasn't expired yet.

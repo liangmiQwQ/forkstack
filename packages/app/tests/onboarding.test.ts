@@ -20,7 +20,7 @@ import { actions as skillActions, loader as skill } from '../pages/onboarding/sk
 import { generateSigningKey } from '../src/signing.ts'
 import { db, sqlite } from './database.ts'
 
-const USER = { id: 'me', name: 'Me', login: 'me' }
+const USER = { id: 'me', name: 'Me', login: '' }
 let signedIn = false
 
 vi.mock('void/db', () => import('./database.ts'))
@@ -123,20 +123,32 @@ it('waits until the signing key is on the GitHub account, even if unsigned rebas
   await db.insert(rebaseSettingsTable).values({ userId: 'me', allowUnsignedRebases: true })
   await db.insert(signingKeyTable).values({ userId: 'me', ...person, ...key })
 
-  const github = vi.spyOn(globalThis, 'fetch')
-  github.mockResolvedValueOnce(Response.json([{ key_id: '05073C62FA82762D' }]))
+  let keys = Response.json([{ key_id: '05073C62FA82762D' }])
+  vi.spyOn(globalThis, 'fetch').mockImplementation(url => {
+    const path = new URL(url instanceof Request ? url.url : url).pathname
+    if (path === '/user') {
+      return Promise.resolve(Response.json({ login: 'current' }))
+    }
+    expect(path).toBe('/users/current/gpg_keys')
+    return Promise.resolve(keys.clone())
+  })
   const pending = await app.request('/done')
   expect(pending.headers.get('location')).toBe('/onboarding/signing')
   expect(pending.headers.get('set-cookie')).toContain('setup_step_me=signing')
 
-  github.mockResolvedValueOnce(Response.json([]))
+  keys = Response.json([])
   expect((await app.request('/extras')).headers.get('location')).toBe('/onboarding/signing')
-  github.mockResolvedValueOnce(Response.json([]))
   expect(await load('/signing')).toMatchObject({ done: false, publicKey: key.publicKey })
+
+  keys = Response.json({ message: 'Unavailable' }, { status: 503 })
+  expect(await load('/cli')).toEqual({ done: false })
+  expect(await load('/signing')).toMatchObject({ done: false, keyCheckFailed: true })
+  keys = Response.json({ message: 'Bad credentials' }, { status: 401 })
+  expect((await app.request('/cli')).status).toBe(401)
 
   const { readKey } = await import('openpgp')
   const id = (await readKey({ armoredKey: key.publicKey })).getKeyID().toHex().toUpperCase()
-  github.mockResolvedValueOnce(Response.json([{ key_id: id }]))
+  keys = Response.json([{ key_id: id }])
   expect(await load('/done')).toMatchObject({ setup: { signing: true } })
 })
 

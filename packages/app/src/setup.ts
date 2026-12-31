@@ -2,13 +2,12 @@ import type { CloudContext } from 'void'
 import type { AuthUser } from 'void/auth'
 
 import { getGithubToken } from './account.ts'
-import { hasApprovedLogin } from './cli-login.ts'
+import { isCliSignedIn } from './cli-login.ts'
 import { listEnabledExtrasForks } from './extras-settings.ts'
 import { isKeyOnGithub } from './github-gpg-keys.ts'
-import { withGithubSignIn } from './github-sign-in.ts'
+import { needsGithubSignIn, withGithubSignIn } from './github-sign-in.ts'
 import { hasReviewedSkill, rememberStep } from './setup-progress.ts'
 import { allowsUnsignedRebases, findSigningKey, isSigningConfigured } from './signing-key.ts'
-import { hasCliToken } from './token-user.ts'
 
 /** Which steps of onboarding the user has finished. */
 export interface Setup {
@@ -27,27 +26,26 @@ export async function shareSetup(c: CloudContext, user: AuthUser, step: keyof Se
   ])
   const publicKey = signingKey?.publicKey ?? null
   const signing = publicKey
-    ? isSigningConfigured() && (await keyOnGithub(c, user, publicKey))
+    ? isSigningConfigured() && (await keyOnGithub(c, user.id, publicKey))
     : await allowsUnsignedRebases(user.id)
-  const setup = { cli, skill: hasReviewedSkill(c, user.id), signing, extras }
+  const setup = { cli, skill: hasReviewedSkill(c, user.id), signing: signing ?? false, extras }
   const resumeSigning = !signing && (publicKey !== null || step === 'extras' || step === 'done')
   rememberStep(c, user.id, resumeSigning ? 'signing' : step, setup)
   c.set('shared', { ...c.get('shared'), setup })
-  return { setup, publicKey }
+  return { setup, publicKey, keyCheckFailed: signing === null }
 }
 
-// People often come back right after approving, before the CLI has collected its token.
-async function isCliSignedIn(userId: string) {
-  return (await hasCliToken(userId)) || hasApprovedLogin(userId)
-}
-
-// A key that isn't on GitHub stops every rebase, even when unsigned rebases are allowed.
-async function keyOnGithub(c: CloudContext, user: AuthUser, publicKey: string) {
-  if (!user.login) {
-    return false
+// A failed lookup leaves signing incomplete without blocking the other steps.
+async function keyOnGithub(c: CloudContext, userId: string, publicKey: string) {
+  const token = await getGithubToken(c, userId)
+  try {
+    return await withGithubSignIn(isKeyOnGithub(token, publicKey))
+  } catch (error) {
+    if (needsGithubSignIn(error)) {
+      throw error
+    }
+    return null
   }
-  const token = await getGithubToken(c, user.id)
-  return withGithubSignIn(isKeyOnGithub(token, user.login, publicKey))
 }
 
 async function hasEnabledExtras(userId: string) {

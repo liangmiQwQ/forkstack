@@ -10,12 +10,13 @@ export type Props = InferProps<typeof loader>
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login?next=/onboarding/signing' })
-  const { setup, publicKey } = await shareSetup(c, user, 'signing')
+  const { setup, publicKey, keyCheckFailed } = await shareSetup(c, user, 'signing')
   const configured = isSigningConfigured()
   return {
     done: setup.signing,
     configured,
     publicKey,
+    keyCheckFailed,
     // Only needed to pick the email of a new key.
     emails: publicKey || !configured ? [] : await readCommitEmails(c, user.id)
   }

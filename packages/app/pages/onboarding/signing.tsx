@@ -23,12 +23,7 @@ export default function OnboardingSigningPage(props: Props) {
       }
     >
       {props.publicKey ? (
-        <AddKeyToGithub
-          key={props.publicKey}
-          publicKey={props.publicKey}
-          done={props.done}
-          configured={props.configured}
-        />
+        <AddKeyToGithub key={props.publicKey} {...props} publicKey={props.publicKey} />
       ) : (
         <SigningChoice {...props} />
       )}
@@ -39,12 +34,9 @@ export default function OnboardingSigningPage(props: Props) {
 function AddKeyToGithub({
   publicKey,
   done,
-  configured
-}: {
-  publicKey: string
-  done: boolean
-  configured: boolean
-}) {
+  configured,
+  keyCheckFailed
+}: Props & { publicKey: string }) {
   if (!configured) {
     return (
       <p role='alert'>
@@ -61,10 +53,10 @@ function AddKeyToGithub({
     )
   }
 
-  return <ConfirmKey publicKey={publicKey} />
+  return <ConfirmKey publicKey={publicKey} keyCheckFailed={keyCheckFailed} />
 }
 
-function ConfirmKey({ publicKey }: { publicKey: string }) {
+function ConfirmKey({ publicKey, keyCheckFailed }: { publicKey: string; keyCheckFailed: boolean }) {
   const router = useRouter()
   const [state, setState] = useState<'open' | 'checking' | 'missing' | 'error'>('open')
 
@@ -92,7 +84,7 @@ function ConfirmKey({ publicKey }: { publicKey: string }) {
     return (
       <div className='flex flex-col gap-4'>
         <p role='status' className='text-sm'>
-          {state === 'missing'
+          {state === 'missing' && !keyCheckFailed
             ? 'This key isn’t on GitHub yet.'
             : 'Couldn’t check GitHub. Try again.'}
         </p>
@@ -110,6 +102,7 @@ function ConfirmKey({ publicKey }: { publicKey: string }) {
 
   return (
     <div className='flex flex-col gap-4'>
+      {keyCheckFailed && <p role='alert'>Couldn’t check GitHub. Try again.</p>}
       <p className='text-sm'>
         To enable rebases, add this GPG key to GitHub or{' '}
         <Link href='/settings/signing' className='underline underline-offset-4'>

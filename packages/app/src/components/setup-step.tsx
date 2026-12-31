@@ -62,6 +62,17 @@ export function SetupStep({
   nextAction?: ReactNode
   children: ReactNode
 }) {
+  const router = useRouter()
+  useEffect(() => {
+    const refresh = () => {
+      if (step === 'cli' || step === 'signing') {
+        void router.refresh()
+      }
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [step, router])
+
   const index = SETUP_STEPS.findIndex(({ key }) => key === step)
   const previous = index > 0 ? SETUP_STEPS[index - 1] : null
   const next = SETUP_STEPS.at(index + 1)?.href ?? '/onboarding/done'
@@ -101,7 +112,7 @@ export function OnboardingHeader({ title, children }: { title: string; children:
   )
 }
 
-/** Tells whether a step finished outside this page, and checks again when the user comes back to the tab. */
+/** Tells whether a step finished outside this page. */
 export function SetupStatus({
   done,
   waiting,
@@ -112,18 +123,6 @@ export function SetupStatus({
   /** What to show once the step is done. */
   children: ReactNode
 }) {
-  const router = useRouter()
-
-  useEffect(() => {
-    const refresh = () => {
-      if (!done) {
-        void router.refresh()
-      }
-    }
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [done, router])
-
   return (
     <p role='status' className='flex items-center gap-2 text-sm'>
       <span

@@ -8,7 +8,16 @@ export { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from
 
 // Each test file mocks void/db with its own migrated SQLite database.
 export const sqlite = new Database(':memory:')
-export const db = drizzle(sqlite)
+
+// D1 runs the statements in a batch in one transaction.
+const batch = sqlite.transaction((queries: { toSQL: () => { sql: string; params: unknown[] } }[]) =>
+  queries.map(query => {
+    const { sql, params } = query.toSQL()
+    const statement = sqlite.prepare(sql)
+    return statement.reader ? statement.all(...params) : statement.run(...params)
+  })
+)
+export const db = Object.assign(drizzle(sqlite), { batch })
 
 const dir = new URL('../db/migrations/', import.meta.url)
 for (const file of readdirSync(dir).toSorted()) {
