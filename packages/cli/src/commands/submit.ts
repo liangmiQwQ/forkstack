@@ -7,7 +7,7 @@ import c from 'picocolors'
 import { createStack, getStack, listStacks } from '../api.ts'
 import type { ApiError, StackSummary } from '../api.ts'
 import { COMMAND } from '../command.ts'
-import { currentBranch, git } from '../git.ts'
+import { currentBranch, git, isAncestor } from '../git.ts'
 import { createPr, findOpenPr } from '../github.ts'
 import { findLocalStack } from '../local-stack.ts'
 import type { LocalBranch } from '../local-stack.ts'
@@ -78,7 +78,7 @@ type Submission = ReturnType<typeof prepareSubmission>
 
 async function publish(remotes: Remotes, plan: Submission) {
   const names = plan.layers.map(layer => layer.name)
-  await git('push', '--quiet', '--force-with-lease', remotes.forkRemote, ...names)
+  await git('push', '--quiet', '--atomic', ...plan.leases, remotes.forkRemote, ...plan.refspecs)
   console.log(`Pushed ${names.map(name => c.cyan(name)).join(', ')} to ${remotes.fork}`)
 
   const prIds = plan.below.map(pr => pr.id)
@@ -99,9 +99,29 @@ async function publish(remotes: Remotes, plan: Submission) {
   )
 }
 
+// Pin both ends before opening the editor so a background fetch can't change the lease.
+// An empty lease requires the branch to still be absent from the fork.
+async function planPush(stack: LocalBranch[]) {
+  const leases = []
+  const refspecs = []
+  for (const { name, headOid, forkHead } of stack) {
+    // An amend replaces a previous local tip. A fetch alone never puts it in the branch reflog.
+    if (forkHead && !forkHead.wasLocal && !(await isAncestor(forkHead.oid, headOid))) {
+      throw new Error(
+        `Your fork's copy of \`${name}\` has commits missing locally. Run \`${COMMAND} sync\` before submitting.`
+      )
+    }
+    const ref = `refs/heads/${name}`
+    leases.push(`--force-with-lease=${ref}:${forkHead?.oid ?? ''}`)
+    refspecs.push(`${headOid}:${ref}`)
+  }
+  return { leases, refspecs }
+}
+
 async function planSubmission(remotes: Remotes, options: { exclude?: string[] }) {
   const trunk = await findTrunk(remotes, { fetch: true })
   const stack = await findLocalStack(trunk.oid, await currentBranch(), remotes.forkRemote, options)
+  const push = await planPush(stack)
   const stacks = await listStacks()
   const below = stack.length > 1 ? [] : await findRecordedStackBelow(stack[0], stacks)
   const proposals = await planPullRequests(remotes, stack, below.at(-1))
@@ -111,7 +131,7 @@ async function planSubmission(remotes: Remotes, options: { exclude?: string[] })
   const linked = stacks.find(stack => stack.prIds.some(id => ids.includes(id)))
   const unchanged =
     linked?.prIds.length === ids.length && linked.prIds.every((id, i) => id === ids[i])
-  return { base: trunk.branch, below, proposals, linked, unchanged }
+  return { base: trunk.branch, below, proposals, linked, unchanged, ...push }
 }
 
 async function planPullRequests(

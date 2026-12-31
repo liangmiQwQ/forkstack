@@ -6,6 +6,8 @@ import { git, readForkHead } from './git.ts'
 export interface LocalBranch {
   name: string
   headOid: string
+  /** A fetch can move the fork's tip without it ever having been a local branch tip. */
+  forkHead?: { oid: string; wasLocal: boolean }
   /** Commits on the branch that the trunk doesn't have. */
   commits: string[]
   /** Every head the branch had, from its reflog and the fork, so a branch built on an older version of it still counts as above it. */
@@ -104,11 +106,15 @@ async function listBranches(trunkOid: string, forkRemote: string): Promise<Local
           git('reflog', 'show', '--format=%H %gs', `refs/heads/${name}`).catch(() => ''),
           readForkHead(forkRemote, name)
         ])
+        const entries = lines(reflog)
         return {
           name,
           headOid,
+          forkHead: pushed
+            ? { oid: pushed, wasLocal: entries.some(line => line.startsWith(`${pushed} `)) }
+            : undefined,
           commits: lines(commits),
-          pastHeads: [...readPastHeads(reflog), ...(pushed ? [pushed] : [])]
+          pastHeads: [...readPastHeads(entries), ...(pushed ? [pushed] : [])]
         }
       })
   )
@@ -116,8 +122,8 @@ async function listBranches(trunkOid: string, forkRemote: string): Promise<Local
 }
 
 // A branch starts at the head of the branch it was created from. That head is the parent's, so it would put the parent above this branch once the parent gets new commits.
-function readPastHeads(reflog: string) {
-  return lines(reflog)
+function readPastHeads(entries: string[]) {
+  return entries
     .filter(line => !line.includes(' branch: Created from '))
     .map(line => line.split(' ')[0])
 }

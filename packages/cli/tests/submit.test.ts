@@ -66,6 +66,62 @@ async function setup() {
 // Git for Windows crashes when pushing to a local repository on CI.
 const windows = process.platform === 'win32'
 
+// Push by URL so the local tracking ref only changes when the IDE fetches.
+async function pushAndFetchReviewFix() {
+  const fix = await git('commit-tree', 'second^{tree}', '-p', 'second', '-m', 'review fix')
+  await git('push', await git('remote', 'get-url', 'mine'), `${fix}:refs/heads/second`)
+  await git('fetch', 'mine')
+  return fix
+}
+
+it.skipIf(windows).each([false, true])(
+  'refuses to overwrite a fetched review fix on another layer (local amend: %s)',
+  async amend => {
+    const { run } = await setup()
+    await git('push', 'mine', 'first', 'second')
+    await pushAndFetchReviewFix()
+    if (amend) {
+      await git('commit', '--amend', '--allow-empty', '-m', 'local edit')
+    }
+    await git('switch', 'first')
+    await git('commit', '--allow-empty', '-m', 'more work')
+    const before = await git('ls-remote', 'mine')
+
+    await expect(run('--dry-run')).rejects.toThrow(/second.*sync/)
+    await expect(run()).rejects.toThrow(/second.*sync/)
+    expect(await git('ls-remote', 'mine')).toBe(before)
+    expect(createPr).not.toHaveBeenCalled()
+    expect(createStack).not.toHaveBeenCalled()
+  }
+)
+
+it.skipIf(windows)('allows amending a commit already pushed from this branch', async () => {
+  const { run } = await setup()
+  await git('push', 'mine', 'first', 'second')
+  await git('commit', '--amend', '--allow-empty', '-m', 'revised second')
+  const amended = await git('rev-parse', 'second')
+
+  await run('--dry-run')
+  await run()
+  expect(await git('ls-remote', 'mine', 'refs/heads/second')).toBe(`${amended}\trefs/heads/second`)
+})
+
+it.skipIf(windows)('rejects the whole push if a fetch moves a branch during --edit', async () => {
+  const { run } = await setup()
+  await git('push', 'mine', 'second')
+  let fix = ''
+  vi.mocked(getPrTemplate).mockImplementationOnce(async () => {
+    fix = await pushAndFetchReviewFix()
+    return ''
+  })
+  vi.stubEnv('GIT_EDITOR', 'true')
+
+  await expect(run('--edit')).rejects.toThrow('stale info')
+  expect(await git('ls-remote', 'mine')).toBe(`${fix}\trefs/heads/second`)
+  expect(createPr).not.toHaveBeenCalled()
+  expect(createStack).not.toHaveBeenCalled()
+})
+
 it.skipIf(windows)('previews the selected branches, PRs and link without publishing', async () => {
   const { run } = await setup()
   await git('branch', 'temporary', 'first')
