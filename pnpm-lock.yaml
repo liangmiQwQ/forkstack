@@ -241,8 +241,8 @@ catalogs:
       specifier: ^0.45.4
       version: 0.45.4
     gunshi:
-      specifier: 1.0.0-rc.14
-      version: 1.0.0-rc.14
+      specifier: ^1.0.0
+      version: 1.0.0
     hono:
       specifier: ^5.0.7
       version: 5.0.7
@@ -407,7 +407,7 @@ importers:
         version: 3.0.5
       gunshi:
         specifier: 'catalog:'
-        version: 1.0.0-rc.14
+        version: 1.0.0
       open:
         specifier: 'catalog:'
         version: 11.0.4
@@ -3005,8 +3005,8 @@ packages:
     resolution: {integrity: sha512-5v6yZd4JK3eMI3FqqCouswVqwugaA9r4dNZB1wwcmrD02QkV5H0y7XBQW8QwQqEaZY1pM9aqORSORhJRdNK44Q==}
     engines: {node: '>=6.0'}
 
-  gunshi@1.0.0-rc.14:
-    resolution: {integrity: sha512-SpUTIzqRzr41q6oxN1lcQgXL9O3+44kqY8FyFfRFcMtpP0KustRAqEl8LhmpDYGDd112wUy26E1AaO1GwvZN1g==}
+  gunshi@1.0.0:
+    resolution: {integrity: sha512-WiQBC7RS7Dk7LOp1prTNfAYALS2eFq/0wGlzXt044l1KOmCf6ARo2HzNik8DJTvIfx22DFS3KaCL76lDC586CA==}
     engines: {node: '>= 22'}
 
   h3@2.0.8:
@@ -5697,7 +5697,7 @@ snapshots:
       section-matter: 1.0.0
       strip-bom-string: 1.0.0
 
-  gunshi@1.0.0-rc.14: {}
+  gunshi@1.0.0: {}
 
   h3@2.0.8(crossws@0.4.17(srvx@1.0.8)):
     dependencies:

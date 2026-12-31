@@ -22,7 +22,7 @@ catalog:
   better-sqlite3: ^13.2.0
   bumpp: ^12.3.0
   drizzle-orm: ^0.45.4
-  gunshi: 1.0.0-rc.14
+  gunshi: ^1.0.0
   hono: ^5.0.7
   open: ^11.0.4
   openpgp: ^6.4.0
@@ -54,3 +54,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@liangmi/vp-config@1.0.2'
   - '@iconify-json/octicon@1.2.41'
+  - gunshi@1.0.0
