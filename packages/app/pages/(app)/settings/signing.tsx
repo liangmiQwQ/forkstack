@@ -1,8 +1,8 @@
 import { Form, useForm } from '@void/react'
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { renderFormSignInError } from '../../../src/components/github-sign-in.tsx'
+import { CreateKey, PublicKey } from '../../../src/components/signing-key.tsx'
 import type { PublicSigningKey } from '../../../src/signing-key.ts'
 import type { Props } from './signing.server.ts'
 
@@ -24,7 +24,11 @@ export default function SigningSettingsPage({
           </p>
         )}
         {configured &&
-          (signingKey ? <KeyDetails signingKey={signingKey} /> : <CreateKey emails={emails} />)}
+          (signingKey ? (
+            <KeyDetails signingKey={signingKey} />
+          ) : (
+            <CreateKey emails={emails} page='/settings/signing' />
+          ))}
       </Section>
       <Section title='Signature protection'>
         <UnsignedRebases key={String(allowUnsignedRebases)} enabled={allowUnsignedRebases} />
@@ -74,53 +78,8 @@ function UnsignedRebases({ enabled }: { enabled: boolean }) {
   )
 }
 
-function CreateKey({ emails }: { emails: string[] }) {
-  const form = useForm(
-    '/settings/signing?create',
-    { email: emails[0] ?? '' },
-    { throwOnError: false }
-  )
-
-  return (
-    <Form
-      form={form}
-      className='form-alert flex flex-col items-start gap-3'
-      renderError={renderFormSignInError('/settings/signing')}
-    >
-      <label className='flex w-full flex-col gap-1.5 text-sm'>
-        <span className='font-medium'>Committer email</span>
-        <span className='text-neutral-500'>The noreply address keeps your email private.</span>
-        <span className='input'>
-          <span className='i-lucide-mail shrink-0 text-neutral-500' />
-          <select
-            value={form.data.email}
-            onChange={event => form.setData('email', event.target.value)}
-            className='min-w-0 flex-1 bg-transparent outline-none'
-          >
-            {emails.map(email => (
-              <option key={email} value={email}>
-                {email}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
-      <button type='submit' className='btn-solid' disabled={form.pending}>
-        <span className='i-lucide-key-round' />
-        Generate key
-      </button>
-    </Form>
-  )
-}
-
 function KeyDetails({ signingKey }: { signingKey: PublicSigningKey }) {
   const form = useForm('/settings/signing?remove', {}, { throwOnError: false })
-  const [copied, setCopied] = useState(false)
-
-  async function copy() {
-    await navigator.clipboard.writeText(signingKey.publicKey)
-    setCopied(true)
-  }
 
   return (
     <div className='flex flex-col gap-4'>
@@ -129,28 +88,7 @@ function KeyDetails({ signingKey }: { signingKey: PublicSigningKey }) {
         Until this public key is on your GitHub account as a GPG key, forkstack stops a rebase
         before it moves any branch.
       </p>
-      <textarea
-        readOnly
-        value={signingKey.publicKey}
-        rows={10}
-        aria-label='Public key'
-        className='w-full resize-none rounded-lg border border-neutral-500/25 bg-transparent p-3 font-mono text-xs'
-      />
-      <div className='flex flex-wrap gap-3'>
-        <button type='button' className='btn-outline' onClick={() => void copy()}>
-          <span className={copied ? 'i-lucide-check' : 'i-lucide-copy'} />
-          {copied ? 'Copied' : 'Copy public key'}
-        </button>
-        <a
-          href='https://github.com/settings/gpg/new'
-          target='_blank'
-          rel='noreferrer'
-          className='btn-outline'
-        >
-          <span className='i-lucide-external-link' />
-          Add to GitHub
-        </a>
-      </div>
+      <PublicKey publicKey={signingKey.publicKey} />
       <Form form={form} className='form-alert flex flex-col items-start gap-2 pt-2'>
         <p className='text-sm text-neutral-500'>
           Deleting the key stops forkstack from signing. Remove it on GitHub too, so it is no longer

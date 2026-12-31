@@ -3,7 +3,6 @@ import * as v from 'valibot'
 import { defineHandler } from 'void'
 
 import { takeApprovedLogin } from '../../../../src/cli-login.ts'
-import { issueToken } from '../../../../src/token-user.ts'
 
 const PARAMS = v.object({ id: v.string() })
 
@@ -14,13 +13,13 @@ export const POST = defineHandler.withValidator({ params: PARAMS, body: BODY })(
   c,
   { params, body }
 ) => {
-  const userId = await takeApprovedLogin(params.id, body.secret)
-  if (userId === undefined) {
+  const token = await takeApprovedLogin(params.id, body.secret)
+  if (token === undefined) {
     throw new HTTPException(404, { message: 'This sign-in expired, or it was used already.' })
   }
-  if (userId === null) {
+  if (token === null) {
     return c.body(null, 202)
   }
 
-  return { token: await issueToken(userId) }
+  return { token }
 })

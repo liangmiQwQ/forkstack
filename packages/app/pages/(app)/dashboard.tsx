@@ -245,10 +245,16 @@ function EmptyState({ showOnboarding }: Pick<Props, 'showOnboarding'>) {
           : 'You can find your merged stacks in History.'}
       </p>
       {showOnboarding && (
-        <Link href='/stacks/new' className='btn-solid mt-2'>
-          <span className='i-lucide-search' />
-          Find stacks
-        </Link>
+        <div className='mt-2 flex flex-wrap justify-center gap-2'>
+          <Link href='/stacks/new' className='btn-solid'>
+            <span className='i-lucide-search' />
+            Find stacks
+          </Link>
+          <Link href='/onboarding' className='btn-outline'>
+            <span className='i-lucide-settings-2' />
+            Set up forkstack
+          </Link>
+        </div>
       )}
     </section>
   )
