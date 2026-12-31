@@ -9,9 +9,7 @@ export default function OnboardingDonePage({ setup }: Props) {
   return (
     <div className='my-auto flex flex-col gap-8'>
       <OnboardingHeader title='You’re ready'>
-        {complete
-          ? 'You’ve finished the guide. You can change signing and fork options in Settings.'
-          : 'forkstack works without the steps you skipped. Pick one from the stack to go back to it.'}
+        {complete ? 'Change your preferences in Settings.' : 'You can finish skipped steps later.'}
       </OnboardingHeader>
       <div className='flex flex-wrap items-center gap-3'>
         <Link href='/dashboard' className='btn-solid px-4 py-2.5'>

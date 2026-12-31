@@ -2,6 +2,7 @@ import { HTTPException } from 'hono/http-exception'
 import { defineHandler, defineHead } from 'void'
 import { getUser } from 'void/auth'
 
+import { resumeSetup } from '../src/setup-progress.ts'
 import { socialPreview } from '../src/social-preview.ts'
 
 const TITLE = 'Stacked pull requests from forks'
@@ -10,8 +11,9 @@ const DESCRIPTION =
 
 // Signed-in users come here for their stacks, not the pitch.
 export const loader = defineHandler(c => {
-  if (getUser()) {
-    throw new HTTPException(302, { res: c.redirect('/dashboard') })
+  const user = getUser()
+  if (user) {
+    throw new HTTPException(302, { res: c.redirect(resumeSetup(c, user.id) ?? '/dashboard') })
   }
 })
 

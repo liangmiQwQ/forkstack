@@ -11,7 +11,7 @@ export default function OnboardingExtrasPage({ done, forks, availableForks }: Pr
     <SetupStep
       step='extras'
       title='Keep your fork tidy'
-      description='forkstack can clean up each time one of your PRs merges upstream, even if it isn’t part of a stack.'
+      description='Clean up your fork after each merge.'
       done={done}
     >
       <div className='card flex flex-col gap-4 p-5'>

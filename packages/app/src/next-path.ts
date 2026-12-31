@@ -1,4 +1,5 @@
-const DEFAULT_NEXT = '/dashboard'
+// After OAuth the home page knows which account is resuming setup.
+const DEFAULT_NEXT = '/'
 
 // Only a path on this site, so a crafted link can't send users elsewhere after they sign in.
 export function readNext(next: string | undefined, requestUrl: string) {

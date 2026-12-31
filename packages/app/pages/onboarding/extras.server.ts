@@ -9,7 +9,11 @@ export type Props = InferProps<typeof loader>
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login?next=/onboarding/extras' })
-  const [setup, forkExtras] = await Promise.all([shareSetup(c, user), readForkExtras(c, user.id)])
+  const { setup } = await shareSetup(c, user, 'extras')
+  if (!setup.signing) {
+    return c.redirect('/onboarding/signing')
+  }
+  const forkExtras = await readForkExtras(c, user.id)
   return { done: setup.extras, ...forkExtras }
 })
 

@@ -1,5 +1,6 @@
 import { Form, useForm } from '@void/react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { renderFormSignInError } from './github-sign-in.tsx'
 
@@ -46,7 +47,7 @@ export function CreateKey({
 }
 
 /** The key to add on GitHub, with the buttons to do it. */
-export function PublicKey({ publicKey }: { publicKey: string }) {
+export function PublicKey({ publicKey, children }: { publicKey: string; children?: ReactNode }) {
   const [copied, setCopied] = useState(false)
 
   async function copy() {
@@ -77,6 +78,7 @@ export function PublicKey({ publicKey }: { publicKey: string }) {
           <span className='i-lucide-external-link' />
           Add to GitHub
         </a>
+        {children}
       </div>
     </>
   )

@@ -1,4 +1,4 @@
-import { Form, useForm } from '@void/react'
+import { Form, Link, useForm, useRouter } from '@void/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -11,15 +11,24 @@ export default function OnboardingSigningPage(props: Props) {
     <SetupStep
       step='signing'
       title='Sign rebased commits'
-      description={
-        props.done
-          ? 'Rebasing on GitHub drops commit signatures.'
-          : 'Rebasing on GitHub drops commit signatures. If you skip this, rebases of signed commits wait for your OK.'
-      }
+      description='Rebasing drops commit signatures.'
       done={props.done}
+      nextAction={
+        props.done ? undefined : (
+          <button type='button' disabled className='btn-solid px-4 py-2'>
+            Continue
+            <span className='i-lucide-arrow-right' />
+          </button>
+        )
+      }
     >
       {props.publicKey ? (
-        <AddKeyToGithub publicKey={props.publicKey} done={props.done} />
+        <AddKeyToGithub
+          key={props.publicKey}
+          publicKey={props.publicKey}
+          done={props.done}
+          configured={props.configured}
+        />
       ) : (
         <SigningChoice {...props} />
       )}
@@ -27,22 +36,98 @@ export default function OnboardingSigningPage(props: Props) {
   )
 }
 
-function AddKeyToGithub({ publicKey, done }: { publicKey: string; done: boolean }) {
-  return (
-    <>
-      {!done && (
-        <div className='flex flex-col gap-4'>
-          <p className='text-sm'>
-            Add this public key to GitHub as a GPG key. Until then, forkstack can’t rebase your
-            stacks.
-          </p>
-          <PublicKey publicKey={publicKey} />
-        </div>
-      )}
-      <SetupStatus done={done} waiting='Waiting for the key on your GitHub account.'>
-        Your key is on GitHub. Rebased commits stay Verified.
+function AddKeyToGithub({
+  publicKey,
+  done,
+  configured
+}: {
+  publicKey: string
+  done: boolean
+  configured: boolean
+}) {
+  if (!configured) {
+    return (
+      <p role='alert'>
+        This server can’t use your signing key. Ask the administrator to restore the signing secret.
+      </p>
+    )
+  }
+
+  if (done) {
+    return (
+      <SetupStatus done waiting=''>
+        Your key is on GitHub.
       </SetupStatus>
-    </>
+    )
+  }
+
+  return <ConfirmKey publicKey={publicKey} />
+}
+
+function ConfirmKey({ publicKey }: { publicKey: string }) {
+  const router = useRouter()
+  const [state, setState] = useState<'open' | 'checking' | 'missing' | 'error'>('open')
+
+  async function check() {
+    setState('checking')
+    try {
+      // A match replaces this form with the success message from the loader.
+      await router.refresh()
+      setState('missing')
+    } catch {
+      setState('error')
+    }
+  }
+
+  if (state === 'checking') {
+    return (
+      <p role='status' className='flex items-center gap-2 text-sm text-neutral-500'>
+        <span className='i-lucide-loader-circle motion-safe:animate-spin' />
+        Checking GitHub…
+      </p>
+    )
+  }
+
+  if (state !== 'open') {
+    return (
+      <div className='flex flex-col gap-4'>
+        <p role='status' className='text-sm'>
+          {state === 'missing'
+            ? 'This key isn’t on GitHub yet.'
+            : 'Couldn’t check GitHub. Try again.'}
+        </p>
+        <div className='flex flex-wrap gap-3'>
+          <button type='button' className='btn-solid' onClick={() => void check()}>
+            Check again
+          </button>
+          <button type='button' className='btn-outline' onClick={() => setState('open')}>
+            Show public key
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className='flex flex-col gap-4'>
+      <p className='text-sm'>
+        To enable rebases, add this GPG key to GitHub or{' '}
+        <Link href='/settings/signing' className='underline underline-offset-4'>
+          delete it in Settings
+        </Link>
+        .
+      </p>
+      <PublicKey publicKey={publicKey}>
+        <button
+          type='button'
+          className='btn-solid max-sm:w-full sm:ml-auto'
+          onClick={() => void check()}
+        >
+          <span className='i-lucide-check' />
+          I’ve added it
+        </button>
+      </PublicKey>
+    </div>
   )
 }
 
@@ -57,8 +142,8 @@ function SigningChoice({ done, configured, emails }: Props) {
         title='Sign them as me'
         note={
           configured
-            ? 'Generate a key here, then add it to GitHub.'
-            : 'This forkstack server has no SIGNING_KEY_SECRET, so it can’t store keys.'
+            ? 'Generate a key and add it to GitHub.'
+            : 'This server can’t store signing keys.'
         }
         checked={choice === 'key'}
         disabled={!configured}
@@ -125,7 +210,11 @@ function AllowUnsigned() {
   const form = useForm('/onboarding/signing?allowUnsigned', {}, { throwOnError: false })
 
   return (
-    <Form form={form} className='form-alert'>
+    <Form form={form} className='form-alert flex flex-col items-start gap-3'>
+      <p className='text-sm'>
+        This allows unsigned rebases without asking across all your stacks. Branches that require
+        signatures still need a key.
+      </p>
       <button type='submit' className='btn-solid' disabled={form.pending}>
         <span className='i-lucide-check' />
         Allow unsigned rebases

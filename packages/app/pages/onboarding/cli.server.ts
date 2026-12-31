@@ -8,7 +8,7 @@ export type Props = InferProps<typeof loader>
 
 export const loader = defineHandler(async c => {
   const user = requireAuth(c, { throwRedirect: '/login?next=/onboarding/cli' })
-  const setup = await shareSetup(c, user)
+  const { setup } = await shareSetup(c, user, 'cli')
   return { done: setup.cli }
 })
 

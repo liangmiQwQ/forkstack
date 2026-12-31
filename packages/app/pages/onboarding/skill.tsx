@@ -13,7 +13,7 @@ export default function OnboardingSkillPage({ done }: Props) {
     <SetupStep
       step='skill'
       title='Add the agent skill'
-      description='This optional skill helps your coding agent split changes into PRs and apply feedback to the right branch.'
+      description='Let your agent split changes into PRs.'
       done={done}
       nextAction={done ? undefined : <ContinueToSigning />}
     >

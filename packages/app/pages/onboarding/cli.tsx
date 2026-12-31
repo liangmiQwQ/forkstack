@@ -10,7 +10,7 @@ export default function OnboardingCliPage({ done }: Props) {
       title='Install the CLI'
       description={
         <>
-          Submit your own stack, or check out one you’re reviewing. You need the{' '}
+          Sign in to{' '}
           <a
             href='https://cli.github.com'
             target='_blank'
@@ -19,13 +19,13 @@ export default function OnboardingCliPage({ done }: Props) {
           >
             GitHub CLI
           </a>{' '}
-          first.
+          with <code className='whitespace-nowrap'>gh auth login</code>.
         </>
       }
       done={done}
     >
       <Commands commands={CLI_SETUP_COMMANDS} />
-      <SetupStatus done={done} waiting='Waiting for you to sign in from the terminal.'>
+      <SetupStatus done={done} waiting='Waiting for terminal sign-in.'>
         The CLI is signed in.
       </SetupStatus>
     </SetupStep>
