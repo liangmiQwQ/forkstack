@@ -187,8 +187,8 @@ catalogs:
       specifier: ^1.9.1
       version: 1.9.1
     '@iconify-json/lucide':
-      specifier: ^1.2.170
-      version: 1.2.170
+      specifier: ^1.2.171
+      version: 1.2.171
     '@iconify-json/octicon':
       specifier: ^1.2.42
       version: 1.2.42
@@ -365,7 +365,7 @@ importers:
     devDependencies:
       '@iconify-json/lucide':
         specifier: 'catalog:'
-        version: 1.2.170
+        version: 1.2.171
       '@iconify-json/octicon':
         specifier: 'catalog:'
         version: 1.2.42
@@ -1095,8 +1095,8 @@ packages:
     peerDependencies:
       hono: '>=4.13.9 || ^5.0.0-0'
 
-  '@iconify-json/lucide@1.2.170':
-    resolution: {integrity: sha512-IgddReMgIS5/i16aP+ZEgSMHIbP4Vdzl3QBLuCygEykxo5fgz4xW/t/0Rf/Ny76vOSkkSM3DG3Un+tSXw+EVgQ==}
+  '@iconify-json/lucide@1.2.171':
+    resolution: {integrity: sha512-hhin9Rc2LWdKHHnaTrmIgfOhiiwvD5k8TLVVEXxL/srH2vdt5Yu7BRULlJTxd8cpNnOnj0SLgw8JezTs3LZAZw==}
 
   '@iconify-json/octicon@1.2.42':
     resolution: {integrity: sha512-o8SRDTkpGFmGcVZCcqHhVfb2HwyW4n7+0vJaEQ9yodZtITYfU4zBlIjFBBTsbZQ0kyYv508UnLgVDN0Ms8AzOw==}
@@ -4296,7 +4296,7 @@ snapshots:
     dependencies:
       hono: 5.0.7
 
-  '@iconify-json/lucide@1.2.170':
+  '@iconify-json/lucide@1.2.171':
     dependencies:
       '@iconify/types': 2.0.0
 
